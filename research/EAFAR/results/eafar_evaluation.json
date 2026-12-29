@@ -1,0 +1,107 @@
+{
+  "generated_at": "2026-11-28T22:37:19.041456",
+  "dataset_rows": 287161,
+  "split_sizes": {
+    "train": 172296,
+    "validation": 57432,
+    "test": 57433
+  },
+  "selected_thresholds": {
+    "low_confidence": 0.3,
+    "weak_support_ratio": 0.25
+  },
+  "selection_note": "Selected the candidate with the fewest remaining false positives while meeting the attack-recall target.",
+  "minimum_attack_recall_target": 0.99,
+  "test_accuracy": 0.9899186878623788,
+  "test_multiclass_report": {
+    "Normal Activity": {
+      "precision": 0.9983895538628944,
+      "recall": 0.9900084162368631,
+      "f1-score": 0.9941813217176478,
+      "support": 46339.0
+    },
+    "Brute Force Attack": {
+      "precision": 0.39593908629441626,
+      "recall": 0.9790794979079498,
+      "f1-score": 0.563855421686747,
+      "support": 239.0
+    },
+    "Port Scanning": {
+      "precision": 0.991166077738516,
+      "recall": 0.9984744469870328,
+      "f1-score": 0.9948068397720076,
+      "support": 3933.0
+    },
+    "Suspicious Attack": {
+      "precision": 0.9836940836940837,
+      "recall": 0.9848309737070211,
+      "f1-score": 0.9842622004042737,
+      "support": 6922.0
+    },
+    "accuracy": 0.9899186878623788,
+    "macro avg": {
+      "precision": 0.8422972003974776,
+      "recall": 0.9880983337097167,
+      "f1-score": 0.8842764458951691,
+      "support": 57433.0
+    },
+    "weighted avg": {
+      "precision": 0.9936167292175764,
+      "recall": 0.9899186878623788,
+      "f1-score": 0.9912379288018892,
+      "support": 57433.0
+    }
+  },
+  "test_confusion_matrix": [
+    [
+      45876,
+      319,
+      34,
+      110
+    ],
+    [
+      5,
+      234,
+      0,
+      0
+    ],
+    [
+      2,
+      1,
+      3927,
+      3
+    ],
+    [
+      67,
+      37,
+      1,
+      6817
+    ]
+  ],
+  "baseline": {
+    "TP": 11020,
+    "FP": 463,
+    "FN": 74,
+    "TN": 45876,
+    "precision": 0.9596795262562048,
+    "recall": 0.9933297277807824,
+    "f1": 0.9762147318067059,
+    "false_positive_rate": 0.009991583763136882,
+    "alerts_withheld": 0
+  },
+  "eafar_candidate_policy": {
+    "TP": 11020,
+    "FP": 463,
+    "FN": 74,
+    "TN": 45876,
+    "precision": 0.9596795262562048,
+    "recall": 0.9933297277807824,
+    "f1": 0.9762147318067059,
+    "false_positive_rate": 0.009991583763136882,
+    "alerts_withheld": 0
+  },
+  "benign_false_positives_removed": 0,
+  "false_positive_reduction": 0.0,
+  "genuine_attacks_withheld": 0,
+  "note": "Offline evaluation only. REASSESS alerts are withheld for measurement. The Flask application was not modified. Results apply to this CICIDS2017 split and do not alone establish real-world generalization."
+}

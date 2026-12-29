@@ -1,0 +1,15 @@
+EAFAR FEATURE-LEVEL EXPLANATION ANALYSIS
+=================================================================
+
+False positives: 188
+Genuine attacks: 137
+
+           Feature  FP_Count  TP_Count  FP_Mean_Abs_SHAP  TP_Mean_Abs_SHAP  FP_Median_Abs_SHAP  TP_Median_Abs_SHAP  FP_Std_Abs_SHAP  TP_Std_Abs_SHAP  Mean_Difference_TP_minus_FP
+  Destination_Port       188       137          0.101761          0.144367            0.045716            0.170817         0.082270         0.084516                     0.042606
+     Flow_Duration       188       137          0.039703          0.055719            0.035357            0.048852         0.032890         0.036693                     0.016016
+Flow_Packets_per_s       188       137          0.035747          0.047089            0.030419            0.039527         0.030163         0.040006                     0.011341
+       Fwd_Packets       188       137          0.042635          0.049982            0.055564            0.046813         0.026854         0.041769                     0.007348
+    SYN_Flag_Count       188       137          0.003350          0.007977            0.004113            0.003186         0.001588         0.022453                     0.004627
+       Bwd_Packets       188       137          0.058860          0.055577            0.048306            0.048847         0.032969         0.042641                    -0.003283
+   Avg_Packet_Size       188       137          0.088502          0.075846            0.119556            0.069256         0.054950         0.058789                    -0.012656
+  Flow_Bytes_per_s       188       137          0.102715          0.067309            0.104389            0.052463         0.055621         0.053598                    -0.035406

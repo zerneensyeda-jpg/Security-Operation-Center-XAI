@@ -1,0 +1,395 @@
+﻿
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230D1513'/%3E%3Cpath d='M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z' fill='none' stroke='%232DD4BF' stroke-width='1.8'/%3E%3C/svg%3E">
+
+    <title>{% block title %}SOC Dashboard{% endblock %} | XAI Threat Detection</title>
+
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        display: ['Space Grotesk', 'Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    },
+                    colors: {
+                        ink: {
+                            950: '#0F1722',
+                            900: '#0F1722',
+                            800: '#172333',
+                            700: '#202E40',
+                            600: '#29394D'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=2) }}">
+
+    <style>
+        body {
+            font-feature-settings: 'cv02', 'cv03', 'cv11';
+            -webkit-font-smoothing: antialiased;
+        }
+
+        h1, h2, h3, h4, .font-display {
+            font-family: 'Space Grotesk', 'Inter', sans-serif;
+            letter-spacing: -0.02em;
+        }
+
+        .font-mono, code {
+            font-variant-numeric: tabular-nums;
+        }
+
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #29394D;
+            border-radius: 10px;
+        }
+
+        .grid-bg {
+            background-color: #0F1722;
+            background-image:
+                radial-gradient(circle at 1px 1px, rgba(45,212,191,.045) 1px, transparent 0);
+            background-size: 30px 30px;
+        }
+
+        .soc-brand-mark {
+            background: linear-gradient(145deg, rgba(45,212,191,.16), rgba(45,212,191,.06));
+            border: 1px solid rgba(45,212,191,.28);
+            box-shadow: 0 0 22px rgba(45,212,191,.08);
+        }
+
+        .soc-nav-label {
+            letter-spacing: .16em;
+        }
+
+        .soc-status-dot {
+            box-shadow: 0 0 10px rgba(52,211,153,.7);
+        }
+
+        .soc-topbar {
+            background: rgba(13,21,19,.92);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+
+        #sidebar {
+            background: #111B28;
+            border-color: rgba(148,163,184,.12);
+        }
+
+        #sidebar nav a {
+            min-height: 43px;
+            transition: background .2s ease, color .2s ease, border-color .2s ease;
+        }
+
+        #sidebar nav a:hover {
+            background: rgba(45,212,191,.055);
+        }
+
+        #menuBtn {
+            border: 1px solid rgba(148,163,184,.14);
+        }
+
+        #menuBtn:hover {
+            background: rgba(148,163,184,.1);
+        }
+
+        #overlay {
+            backdrop-filter: blur(3px);
+        }
+
+        #toastRoot {
+            pointer-events: none;
+        }
+
+        #toastRoot > div {
+            pointer-events: auto;
+        }
+
+        @media (max-width: 640px) {
+            main {
+                padding-top: 1.5rem !important;
+                padding-bottom: 1.5rem !important;
+            }
+        }
+    </style>
+
+    {% block head %}{% endblock %}
+</head>
+
+<body class="h-full bg-ink-950 text-slate-200 font-sans antialiased">
+
+    <!-- Mobile sidebar overlay -->
+    <div id="overlay" class="fixed inset-0 z-30 hidden bg-black/70 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar"
+        class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r transition-transform duration-200 lg:translate-x-0">
+
+        <!-- Brand -->
+        <div class="flex h-[76px] shrink-0 items-center gap-3 border-b border-slate-700/30 px-5">
+            <div class="soc-brand-mark flex h-10 w-10 items-center justify-center rounded-xl">
+                <svg class="h-6 w-6 text-teal-300" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>
+                </svg>
+            </div>
+
+            <div class="min-w-0">
+                <div class="font-display text-base font-bold tracking-wide text-white">XAI-SOC</div>
+                <div class="mt-0.5 text-[9px] font-mono uppercase tracking-[.19em] text-slate-500">
+                    Security Intelligence
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-6 text-sm">
+
+            <p class="soc-nav-label mb-3 px-3 text-[9px] font-mono font-semibold uppercase text-slate-500">
+                Operations
+            </p>
+
+            <a href="{{ url_for('dashboard') }}"
+                class="flex items-center gap-3 rounded-lg border border-transparent px-3 py-3
+                {% if request.endpoint == 'dashboard' %}bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-500/20{% else %}text-slate-400 hover:text-white{% endif %}">
+                <svg class="h-[19px] w-[19px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm10 8h8V11h-8v10zM3 21h8v-6H3v6zm10-12h8V3h-8v6z"/>
+                </svg>
+                <span class="font-medium">Dashboard</span>
+                {% if request.endpoint == 'dashboard' %}
+                <span class="ml-auto h-1.5 w-1.5 rounded-full bg-teal-300"></span>
+                {% endif %}
+            </a>
+
+            <a href="{{ url_for('dashboard') }}#alerts"
+                class="flex items-center gap-3 rounded-lg border border-transparent px-3 py-3 text-slate-400 hover:text-white">
+                <svg class="h-[19px] w-[19px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>
+                </svg>
+                <span class="font-medium">Threat Logs</span>
+            </a>
+
+            <a href="{{ url_for('performance') }}"
+                class="flex items-center gap-3 rounded-lg border border-transparent px-3 py-3
+                {% if request.endpoint == 'performance' %}bg-violet-500/10 text-violet-300 ring-1 ring-inset ring-violet-500/20{% else %}text-slate-400 hover:text-white{% endif %}">
+                <svg class="h-[19px] w-[19px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>
+                </svg>
+                <span class="font-medium">Model Performance</span>
+                {% if request.endpoint == 'performance' %}
+                <span class="ml-auto h-1.5 w-1.5 rounded-full bg-teal-300"></span>
+                {% endif %}
+            </a>
+
+            <p class="soc-nav-label mb-3 mt-8 px-3 pt-4 text-[9px] font-mono font-semibold uppercase text-slate-500">
+                Intelligence
+            </p>
+
+            <a href="{{ url_for('about') }}"
+                class="flex items-center gap-3 rounded-lg border border-transparent px-3 py-3
+                {% if request.endpoint == 'about' %}bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-500/20{% else %}text-slate-400 hover:text-white{% endif %}">
+                <svg class="h-[19px] w-[19px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.3C10.8 5.2 9.2 4.5 7.5 4.5S4.2 5.2 3 6.3v12c1.2-1.1 2.8-1.8 4.5-1.8s3.3.7 4.5 1.8m0-12c1.2-1.1 2.8-1.8 4.5-1.8s3.3.7 4.5 1.8v12c-1.2-1.1-2.8-1.8-4.5-1.8s-3.3.7-4.5 1.8m0-12v12"/>
+                </svg>
+                <span class="font-medium">System Overview</span>
+                {% if request.endpoint == 'about' %}
+                <span class="ml-auto h-1.5 w-1.5 rounded-full bg-teal-300"></span>
+                {% endif %}
+            </a>
+
+            {% if request.endpoint == 'alert_detail' %}
+            <a href="#"
+                class="flex items-center gap-3 rounded-lg border border-violet-500/20 bg-violet-500/10 px-3 py-3 text-violet-300">
+                <svg class="h-[19px] w-[19px]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M10 17a7 7 0 100-14 7 7 0 000 14z"/>
+                </svg>
+                <span class="font-medium">XAI Investigation</span>
+            </a>
+            {% endif %}
+        </nav>
+
+        <!-- System status -->
+        <div class="mx-3 mb-4 rounded-xl border border-slate-700/40 bg-slate-800/30 p-3">
+            <div class="mb-2 flex items-center justify-between">
+                <span class="text-[9px] font-mono uppercase tracking-widest text-slate-500">System status</span>
+                <span class="flex items-center gap-1.5 text-[9px] font-mono text-emerald-400">
+                    <span class="soc-status-dot h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                    ACTIVE
+                </span>
+            </div>
+            <div class="text-xs font-medium text-slate-300">XAI Detection Engine</div>
+            <div class="mt-1 text-[10px] text-slate-500">Random Forest Â· SHAP</div>
+        </div>
+
+        <!-- User / Logout -->
+        <div class="border-t border-slate-700/30 p-4">
+            <div class="mb-3 flex items-center gap-3">
+                <div class="flex h-9 w-9 items-center justify-center rounded-full border border-sky-500/20 bg-sky-500/10 text-xs font-bold text-sky-300">
+                    AD
+                </div>
+                <div class="min-w-0 leading-tight">
+                    <div class="text-sm font-semibold text-white">Administrator</div>
+                    <div class="mt-1 text-[10px] font-mono text-slate-500">SOC Analyst</div>
+                </div>
+            </div>
+
+            <a href="{{ url_for('logout') }}"
+                class="flex w-full items-center justify-center gap-2 rounded-lg border border-red-500/15 bg-red-500/5 px-3 py-2.5 text-xs font-semibold text-red-300 transition hover:border-red-500/30 hover:bg-red-500/10">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12H3m0 0l4-4m-4 4l4 4M9 5V4a1 1 0 011-1h9a1 1 0 011 1v16a1 1 0 01-1 1h-9a1 1 0 01-1-1v-1"/>
+                </svg>
+                Disconnect Session
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main workspace -->
+    <div class="lg:pl-64 flex min-h-full flex-col grid-bg">
+
+        <!-- Top navigation -->
+        <header class="soc-topbar sticky top-0 z-20 flex h-[76px] items-center justify-between border-b border-slate-700/40 px-4 sm:px-8">
+
+            <div class="flex min-w-0 items-center gap-3">
+                <button id="menuBtn"
+                    class="rounded-lg p-2 text-slate-300 transition hover:text-white lg:hidden"
+                    aria-label="Open menu">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
+                </button>
+
+                <div class="min-w-0">
+                    <div class="mb-1 hidden text-[9px] font-mono uppercase tracking-[.2em] text-slate-500 sm:block">
+                        Security Operations Center
+                    </div>
+                    <h1 class="truncate font-display text-base font-semibold text-white sm:text-lg">
+                        {% block page_title %}Security Operations Center{% endblock %}
+                    </h1>
+                </div>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-3 sm:gap-6">
+
+                <div class="hidden text-right leading-tight sm:block">
+                    <div id="clockTime" class="font-mono text-sm font-semibold text-slate-200">--:--:--</div>
+                    <div id="clockDate" class="mt-1 text-[9px] font-mono uppercase tracking-wider text-slate-500">---</div>
+                </div>
+
+                <div class="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-3 py-2">
+                    <span class="soc-status-dot h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                    <span class="text-[9px] font-mono font-bold tracking-widest text-emerald-300">ONLINE</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="space-y-2 px-4 pt-5 sm:px-8">
+            {% for category, message in messages %}
+            <div class="rounded-lg border px-4 py-3 text-sm
+                {% if category == 'danger' %}border-red-500/30 bg-red-500/10 text-red-300{% else %}border-teal-500/30 bg-teal-500/10 text-teal-300{% endif %}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- Page content -->
+        <main class="flex-1 px-4 py-7 sm:px-8 sm:py-8">
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Footer -->
+        <footer class="flex flex-col gap-2 border-t border-slate-700/30 px-4 py-4 text-[10px] font-mono text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <span>Explainable AI-Based Cyber Threat Detection System</span>
+            <span class="text-slate-600">Random Forest + SHAP Â· CICIDS2017</span>
+        </footer>
+    </div>
+
+    <!-- Toast notifications -->
+    <div id="toastRoot" class="fixed right-4 top-20 z-50 space-y-2"></div>
+
+    <script>
+        // Mobile sidebar
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('overlay');
+
+        function toggleSidebar(open) {
+            sidebar.classList.toggle('-translate-x-full', !open);
+            overlay.classList.toggle('hidden', !open);
+        }
+
+        document.getElementById('menuBtn').addEventListener('click', () => toggleSidebar(true));
+        overlay.addEventListener('click', () => toggleSidebar(false));
+
+        // Live clock
+        function tick() {
+            const now = new Date();
+
+            document.getElementById('clockTime').textContent =
+                now.toLocaleTimeString('en-GB');
+
+            document.getElementById('clockDate').textContent =
+                now.toLocaleDateString('en-GB', {
+                    weekday: 'short',
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric'
+                });
+        }
+
+        tick();
+        setInterval(tick, 1000);
+
+        // Toast helper
+        function showToast(message, type = 'success') {
+            const styles = {
+                success: 'bg-emerald-500/15 text-emerald-200 ring-emerald-500/40',
+                error: 'bg-red-500/15 text-red-200 ring-red-500/40',
+                info: 'bg-teal-500/15 text-teal-200 ring-teal-500/40'
+            };
+
+            const el = document.createElement('div');
+
+            el.className =
+                `max-w-sm px-4 py-3 rounded-lg text-sm shadow-xl backdrop-blur ring-1 ring-inset ${styles[type] || styles.info}`;
+
+            el.textContent = message;
+            document.getElementById('toastRoot').appendChild(el);
+
+            setTimeout(() => el.remove(), 4000);
+        }
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+
+
+
+

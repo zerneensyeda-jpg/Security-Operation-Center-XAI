@@ -1,0 +1,188 @@
+﻿<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230b1220'/%3E%3Cpath d='M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z' fill='none' stroke='%2322d3ee' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M9 12l2 2 4-4' fill='none' stroke='%2322d3ee' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <title>Sign in | XAI Threat Detection</title>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+        tailwind.config = { theme: { extend: {
+            fontFamily: {
+                sans: ['Inter', 'system-ui', 'sans-serif'],
+                display: ['Space Grotesk', 'Inter', 'sans-serif'],
+                mono: ['JetBrains Mono', 'monospace']
+            },
+            colors: { ink: { 950: '#0F1722', 900: '#0F1722', 800: '#172333', 700: '#202E40', 600: '#29394D' } }
+        } } };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body { -webkit-font-smoothing: antialiased; }
+        h1, h2, h3 { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -0.02em; }
+        .grid-bg {
+            background-image: radial-gradient(circle at 1px 1px, rgba(148,163,184,0.09) 1px, transparent 0);
+            background-size: 30px 30px;
+        }
+        @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        .floaty { animation: floaty 6s ease-in-out infinite; }
+        @keyframes grow { from { width: 0; } }
+        .grow { animation: grow 1.2s cubic-bezier(.2,.8,.2,1) both; }
+    </style>
+</head>
+<body class="h-full bg-ink-950 text-slate-200 font-sans">
+<div class="min-h-full grid lg:grid-cols-[1.15fr_1fr]">
+
+    <!-- ============ BRAND PANEL ============ -->
+    <section class="hidden lg:flex flex-col justify-between p-12 xl:p-16 bg-ink-900 border-r border-ink-700 relative overflow-hidden grid-bg">
+        <div class="absolute -top-40 -left-40 h-[28rem] w-[28rem] rounded-full bg-sky-500/15 blur-3xl"></div>
+        <div class="absolute -bottom-40 -right-20 h-[26rem] w-[26rem] rounded-full bg-violet-500/10 blur-3xl"></div>
+
+        <!-- Logo -->
+        <div class="relative flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-sky-500/15 ring-1 ring-teal-400/40 flex items-center justify-center">
+                <svg class="h-6 w-6 text-teal-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <div class="leading-tight">
+                <p class="font-display text-lg font-bold tracking-wide text-white">XAI-SOC</p>
+                <p class="text-[10px] font-mono uppercase tracking-widest text-slate-500">Security Operations Center</p>
+            </div>
+        </div>
+
+        <!-- Headline -->
+        <div class="relative max-w-xl">
+            <h1 class="text-4xl xl:text-5xl font-bold text-white leading-[1.1]">
+                Threat detection that<br>
+                <span class="bg-gradient-to-r from-sky-300 via-blue-300 to-violet-300 bg-clip-text text-transparent">explains itself.</span>
+            </h1>
+            <p class="mt-5 text-slate-400 leading-relaxed max-w-lg">
+                An explainable AI platform that classifies network threats with a Random Forest model
+                and shows analysts exactly which behaviours triggered every alert.
+            </p>
+
+            <!-- Illustrative explanation preview -->
+            <div class="floaty mt-10 max-w-md rounded-2xl bg-ink-950/70 backdrop-blur ring-1 ring-ink-600 p-5 shadow-2xl shadow-teal-500/5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-mono uppercase tracking-wider text-slate-500">Sample alert</p>
+                        <p class="font-display font-semibold text-white">Brute Force Attack</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold text-red-400 bg-red-500/15 ring-1 ring-inset ring-red-500/30">Critical</span>
+                </div>
+                <p class="mt-4 text-[11px] font-mono uppercase tracking-wider text-slate-500">Why the model flagged it</p>
+                <div class="mt-3 space-y-2.5">
+                    {% for name, pct, val in [('Failed Logins', 88, '+0.41'), ('Login Hour', 42, '+0.18'), ('New Source IP', 26, '+0.12')] %}
+                    <div class="flex items-center gap-3">
+                        <span class="w-24 text-xs text-slate-300">{{ name }}</span>
+                        <div class="flex-1 h-2 rounded-full bg-ink-700 overflow-hidden">
+                            <div class="grow h-full rounded-full bg-gradient-to-r from-violet-500 to-violet-300" style="width: {{ pct }}%"></div>
+                        </div>
+                        <span class="w-10 text-right text-xs font-mono text-violet-300">{{ val }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <p class="mt-4 text-[10px] text-slate-600">Illustration of the SHAP-based explanation shown on every incident.</p>
+            </div>
+        </div>
+
+        <!-- Tech chips -->
+        <div class="relative flex flex-wrap gap-2">
+            {% for chip in ['Random Forest', 'SHAP', 'CICIDS2017', 'Flask', 'SQLite'] %}
+            <span class="px-3 py-1 rounded-md text-[11px] font-mono text-slate-400 bg-ink-800 ring-1 ring-inset ring-ink-600">{{ chip }}</span>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- ============ SIGN-IN FORM ============ -->
+    <section class="flex items-center justify-center px-6 py-12 relative">
+        <div class="w-full max-w-md">
+
+            <!-- Mobile brand -->
+            <div class="lg:hidden flex items-center gap-3 mb-10">
+                <div class="h-10 w-10 rounded-xl bg-sky-500/15 ring-1 ring-teal-400/40 flex items-center justify-center">
+                    <svg class="h-6 w-6 text-teal-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/></svg>
+                </div>
+                <span class="font-display text-lg font-bold text-white">XAI-SOC</span>
+            </div>
+
+            <div class="rounded-2xl bg-ink-900/80 ring-1 ring-ink-700 p-8 sm:p-10 shadow-2xl shadow-black/40">
+                <h2 class="text-3xl font-bold text-white">Welcome back</h2>
+                <p class="mt-2 text-sm text-slate-400">Sign in to access the threat monitoring console.</p>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                <div class="mt-6 flex items-start gap-3 px-4 py-3 rounded-lg text-sm bg-red-500/10 text-red-300 ring-1 ring-inset ring-red-500/30" role="alert">
+                    <svg class="h-5 w-5 shrink-0 mt-px" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+                {% endwith %}
+
+                <form id="loginForm" method="post" class="mt-8 space-y-5">
+                    <div>
+                        <label for="username" class="block text-sm font-medium text-slate-300 mb-2">Username</label>
+                        <div class="relative">
+                            <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 21a8 8 0 0116 0"/></svg>
+                            <input id="username" name="username" type="text" required autofocus autocomplete="username" placeholder="Enter your username"
+                                   class="w-full pl-11 pr-4 py-3 rounded-xl bg-ink-950 ring-1 ring-ink-600 text-slate-100 placeholder-slate-600 transition
+                                          focus:outline-none focus:ring-2 focus:ring-sky-400/70">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="password" class="block text-sm font-medium text-slate-300 mb-2">Password</label>
+                        <div class="relative">
+                            <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 10V8a6 6 0 1112 0v2m-13 0h14a1 1 0 011 1v9a1 1 0 01-1 1H5a1 1 0 01-1-1v-9a1 1 0 011-1z"/></svg>
+                            <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password"
+                                   class="w-full pl-11 pr-12 py-3 rounded-xl bg-ink-950 ring-1 ring-ink-600 text-slate-100 placeholder-slate-600 transition
+                                          focus:outline-none focus:ring-2 focus:ring-sky-400/70">
+                            <button type="button" id="togglePw" aria-label="Show or hide password"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-500 hover:text-sky-300 transition">
+                                <svg id="eyeIcon" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button id="submitBtn" type="submit"
+                            class="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-ink-950
+                                   bg-gradient-to-r from-teal-300 to-sky-300 hover:from-teal-200 hover:to-sky-200 transition
+                                   shadow-[0_8px_30px_rgba(96,165,250,0.20)] disabled:opacity-70 disabled:cursor-not-allowed">
+                        <svg id="spinner" class="hidden h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+                        <span id="btnLabel">Sign in to console</span>
+                    </button>
+                </form>
+
+                <div class="mt-8 pt-6 border-t border-ink-700 flex items-start gap-3">
+                    <svg class="h-5 w-5 shrink-0 text-emerald-400 mt-0.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6l8-3z"/></svg>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        Authorized personnel only. Sessions are protected and all activity is attributed to the signed-in analyst.
+                        This is an academic prototype running in a demonstration environment.
+                    </p>
+                </div>
+            </div>
+
+            <p class="mt-6 text-center text-[11px] font-mono text-slate-600">Explainable AI-Based Cyber Threat Detection System</p>
+        </div>
+    </section>
+</div>
+
+<script>
+    // Show / hide password
+    const pw = document.getElementById('password');
+    document.getElementById('togglePw').addEventListener('click', () => {
+        pw.type = pw.type === 'password' ? 'text' : 'password';
+    });
+
+    // Loading state on submit
+    document.getElementById('loginForm').addEventListener('submit', () => {
+        document.getElementById('submitBtn').disabled = true;
+        document.getElementById('spinner').classList.remove('hidden');
+        document.getElementById('btnLabel').textContent = 'Authenticating...';
+    });
+</script>
+</body>
+</html>
+
+
+

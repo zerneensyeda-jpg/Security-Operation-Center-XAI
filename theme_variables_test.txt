@@ -1,0 +1,17 @@
+﻿:root {
+    color-scheme: dark;
+
+    --bg-main: #0B1220;
+    --bg-sidebar: #0E1826;
+    --bg-panel: #141F2E;
+    --bg-elevated: #1B2939;
+
+    --accent-primary: #2DD4BF;
+    --accent-hover: #5EEAD4;
+
+    --text-primary: #E2E8F0;
+    --text-secondary: #94A3B8;
+    --text-muted: #64748B;
+
+    --border-color: rgba(148, 163, 184, 0.12);
+}

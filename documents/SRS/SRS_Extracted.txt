@@ -1,0 +1,628 @@
+Software Requirements Specification
+Explainable AI-Based Cyber Threat Detection System (XAI-SOC)
+Revision History
+Contents
+Introduction
+Overall Description
+External Interface Requirements
+System Features and Functional Requirements
+Non-Functional Requirements
+Data Requirements
+Use Case Model
+Requirements Traceability
+Appendix A: Baseline Model Results (Informative)
+Appendix B: Known Limitations and Risks
+Appendix C: Future Enhancements
+Appendix D: Implementation File Map
+Appendix E: Document Approval
+1. Introduction
+1.1 Purpose
+This Software Requirements Specification (SRS) defines the functional, non-functional, data and interface requirements of the Explainable AI-Based Cyber Threat Detection System (XAI-SOC), version 1.0. It is the agreed statement of what the system must do and how well it must do it.
+The intended readers are:
+the project supervisor and evaluation committee, to judge the scope and completeness of the project;
+the developer, to implement, extend and maintain the system;
+testers, to derive test cases from the numbered requirements.
+1.2 Scope
+XAI-SOC is a web-based Security Operations Center (SOC) console that detects malicious network behaviour and explains every detection to the analyst. The system:
+classifies network flows into four threat classes (Normal Activity, Brute Force Attack, Port Scanning, Suspicious Attack) using a Random Forest model trained on the CICIDS2017 benchmark dataset;
+explains each decision with SHAP values, presented as a ranked chart and as plain-English sentences;
+assigns a risk level (Low, Medium, High or Critical) to every alert using transparent rules;
+stores alerts and presents them on a dashboard with severity and attack-vector charts, an alerts timeline, top targeted ports and a searchable alerts table;
+reports the quality of the model (accuracy, per-class metrics, confusion matrix and feature importance);
+provides an offline training pipeline that produces every model artefact the web application needs.
+Benefits. Analysts can verify why a flow was flagged, compare the AI verdict with the known ground truth, prioritise alerts by risk, and receive response guidance mapped to MITRE ATT&CK techniques.
+Out of scope for version 1.0: live packet capture and flow extraction; automatic blocking or remediation; multi-user management, roles and password reset; integration with external SIEM or ticketing systems; native mobile applications; cloud or multi-tenant deployment.
+Important clarification. In version 1.0 the events shown on the dashboard are recorded CICIDS2017 flows that were held out from model training and are replayed through the model. The system shall not be described as processing live network traffic.
+1.3 Definitions, Acronyms and Abbreviations
+1.4 References
+IEEE Std 830-1998, IEEE Recommended Practice for Software Requirements Specifications.
+ISO/IEC/IEEE 29148:2018, Systems and software engineering - Life cycle processes - Requirements engineering.
+I. Sharafaldin, A. H. Lashkari and A. A. Ghorbani, 'Toward Generating a New Intrusion Detection Dataset and Intrusion Traffic Characterization', Proc. 4th International Conference on Information Systems Security and Privacy (ICISSP), 2018.
+L. Breiman, 'Random Forests', Machine Learning, vol. 45, no. 1, pp. 5-32, 2001.
+S. M. Lundberg and S.-I. Lee, 'A Unified Approach to Interpreting Model Predictions', Advances in Neural Information Processing Systems (NeurIPS), 2017.
+S. M. Lundberg et al., 'From local explanations to global understanding with explainable AI for trees', Nature Machine Intelligence, vol. 2, pp. 56-67, 2020.
+F. Pedregosa et al., 'Scikit-learn: Machine Learning in Python', Journal of Machine Learning Research, vol. 12, pp. 2825-2830, 2011.
+MITRE ATT&CK, techniques T1110 (Brute Force) and T1046 (Network Service Discovery), https://attack.mitre.org.
+G. Engelen, V. Rimmer and W. Joosen, 'Troubleshooting an Intrusion Detection Dataset: the CICIDS2017 Case Study', IEEE Security and Privacy Workshops, 2021.
+1.5 Document Conventions
+The word shall marks a mandatory requirement, should a desirable one and may an optional one.
+Functional requirement IDs follow the pattern FR-MODULE-nn and non-functional IDs follow NFR-CATEGORY-nn.
+Priority: M = Must have, S = Should have, C = Could have.
+Verification method: T = Test, D = Demonstration, I = Inspection, A = Analysis.
+Use cases are numbered UC-01 to UC-09 and are illustrated in Section 7.
+1.6 Document Overview
+Section 2 describes the product in context. Section 3 specifies external interfaces. Section 4 lists the functional requirements by module. Section 5 states the non-functional and model-quality requirements. Section 6 defines the data. Section 7 presents the use case model with descriptions. Section 8 traces use cases to requirements. The appendices record baseline results, known limitations, future work, the implementation file map and approval.
+2. Overall Description
+2.1 Product Perspective
+XAI-SOC is a self-contained web application. It does not depend on, or form part of, a larger system. It consists of two stages that communicate only through files:
+Offline training stage. A pipeline reads the CICIDS2017 CSV files, prepares the data, trains and evaluates the model and exports three artefacts: threat_model.pkl, model_metrics.json and demo_events.csv.
+Online web stage. A Flask application loads the artefacts at start-up, serves the console to the analyst, classifies and explains events and stores alerts in a SQLite database.
+2.2 Product Functions
+2.3 User Classes and Characteristics
+2.4 Operating Environment
+2.5 Design and Implementation Constraints
+C-01. The model can only use information present in the CICIDS2017 flow records. The dataset contains no login, user or payload data.
+C-02. Explanations rely on SHAP TreeExplainer, which requires a tree-based model.
+C-03. The application runs on the Flask development server with a single SQLite database, which is suitable for one local analyst, not for production traffic.
+C-04. The interface depends on third-party assets loaded from CDNs unless they are hosted locally.
+C-05. Authentication is limited to one configured account.
+C-06. The project must be completed within the academic calendar using open-source software only.
+C-07. The dataset shall be used for research and education and shall be cited as required by its publishers.
+2.6 Assumptions and Dependencies
+A-01. The eight CICIDS2017 CSV files, containing the required columns, are available in the project folder or a sub-folder when training is run.
+A-02. The training pipeline has been run successfully before the web application is started.
+A-03. The dataset labels are treated as ground truth.
+A-04. The server clock is correct, because the alerts timeline relies on timestamps.
+A-05. The console is used on a trusted local machine or network.
+D-01. The required Python libraries are installed in compatible versions.
+D-02. The CDN-hosted front-end assets remain available.
+3. External Interface Requirements
+3.1 User Interfaces
+The console is a dark-themed, responsive web interface with a fixed sidebar for navigation and a top bar that shows the page title, a live clock and the system status. It has five screens.
+3.2 Hardware Interfaces
+Version 1.0 has no hardware interface. It runs on a standard computer and does not read from network sensors, taps or capture cards.
+3.3 Software Interfaces
+3.4 Communications Interfaces
+The browser and the server communicate over HTTP on localhost, port 5000. Pages are rendered on the server; two routes also exchange JSON.
+3.5 File Interfaces
+The training pipeline and the web application exchange data only through three files.
+4. System Features and Functional Requirements
+The functional requirements are grouped by module. Each table lists the requirement ID, the requirement, its priority (Pri.) and the verification method (Ver.) defined in Section 1.5.
+4.1 Authentication and Session Management (FR-AUTH)
+Purpose: restrict the console to the authorised analyst.
+4.2 Dashboard and Monitoring (FR-DASH)
+Purpose: give the analyst an at-a-glance picture of detected threats.
+4.3 Event Simulation and Live Stream (FR-SIM)
+Purpose: demonstrate the detection pipeline with recorded events, on demand or as a simulated stream.
+4.4 Threat Classification (FR-CLS)
+Purpose: decide which of the four classes an event belongs to.
+4.5 Risk Assessment (FR-RISK)
+Purpose: tell the analyst how urgent an alert is. The class says what an event is; the risk level says how soon it needs attention.
+4.6 Explainable Investigation (FR-XAI)
+Purpose: show the analyst why the model decided as it did.
+4.7 Model Performance Reporting (FR-PERF)
+Purpose: let the analyst and the evaluators judge the quality of the model.
+4.8 System Overview (FR-DOC)
+4.9 Model Training Pipeline (FR-TRN)
+Purpose: produce the model and its artefacts offline.
+4.10 Data Management (FR-DATA)
+5. Non-Functional Requirements
+5.1 Performance (NFR-PERF)
+Targets assume a reference computer with 4 CPU cores and 8 GB RAM and a browser on the same machine.
+5.2 Security (NFR-SEC)
+5.3 Reliability and Availability (NFR-REL)
+5.4 Usability (NFR-USE)
+5.5 Explainability and Transparency (NFR-XAI)
+5.6 Maintainability and Portability (NFR-MNT)
+5.7 Legal, Ethical and Licensing (NFR-LEG)
+5.8 Model Quality (NFR-MDL)
+These targets are measured on the hold-out test set (20 percent, stratified, duplicates removed). The baseline results achieved are in Appendix A.
+6. Data Requirements
+6.1 Dataset
+The system uses the CICIDS2017 benchmark dataset of the Canadian Institute for Cybersecurity. It records normal traffic and common attacks on a test network over five working days in July 2017. Each row is one network flow described by numeric measurements and a label. The eight daily capture files used are:
+Monday-WorkingHours
+Tuesday-WorkingHours
+Wednesday-workingHours
+Thursday-WorkingHours-Morning-WebAttacks
+Thursday-WorkingHours-Afternoon-Infilteration
+Friday-WorkingHours-Morning
+Friday-WorkingHours-Afternoon-PortScan
+Friday-WorkingHours-Afternoon-DDos
+6.2 Threat Classes and Label Mapping
+The original labels are grouped into four classes. A label that contains 'Patator' or 'Brute' maps to class 1, a label that contains 'PortScan' maps to class 2, BENIGN maps to class 0, and every other label maps to class 3.
+6.3 Feature Dictionary
+All eight features are real measurements from the CICIDS2017 flow records. No synthetic or randomly generated feature is used.
+6.4 Training Data Summary (Informative)
+The classes are strongly imbalanced. Brute Force Attack is rare, which is why per-class metrics and balanced class weights are required (FR-TRN-08, NFR-MDL-06).
+6.5 Database Schema
+Table alerts in the SQLite file soc_database.db. The schema version is stored in the database user_version field (current value 2).
+6.6 Data Retention and Privacy
+The system stores no packet payloads and no personal data. Alerts remain in the database until the file is deleted; version 1.0 has no automatic clean-up. Deleting soc_database.db resets the console, and the system recreates it at the next start.
+7. Use Case Model
+7.1 Actors
+7.2 Use Case List
+7.3 Use Case Diagrams
+Figure 7.1: Use Case Diagram 1, Overall System 
+Shows all nine use cases. UC-06 includes UC-05, and UC-03 extends UC-02 because the analyst opens an investigation from a dashboard row. UC-02 to UC-08 require the successful login of UC-01.
+Figure 7.2: Use Case Diagram 2, Monitoring Module 
+Shows UC-02, UC-04, UC-05 and UC-06 with their included steps: displaying KPIs, charts and table, selecting a replay event, classifying the threat, assessing the risk level, saving the alert and refreshing the dashboard statistics.
+Figure 7.3: Use Case Diagram 3, XAI Investigation Module 
+Shows UC-03 including six steps (load alert features, predict threat and confidence, generate SHAP explanation, show plain-English reasons, display risk rationale, view response steps and MITRE ATT&CK). View Ground Truth Comparison extends UC-03 when the event has a known label.
+Figure 7.4: Use Case Diagram 4, Model Training and Evaluation 
+Shows UC-09 including eight steps from loading the dataset files to exporting the model files. The developer starts the use case and the CICIDS2017 dataset supplies the data.
+7.4 Use Case Descriptions
+UC-01 Login / Logout
+UC-02 View Dashboard
+UC-03 Investigate Alert
+UC-04 Search and Filter Alerts
+UC-05 Inject Simulated Attack
+UC-06 Start / Stop Live Stream (Simulated)
+UC-07 View Model Performance
+UC-08 View System Overview
+UC-09 Train and Evaluate Model
+8. Requirements Traceability
+8.1 Use Case to Requirement Matrix
+8.2 Requirements Summary
+Appendix A: Baseline Model Results (Informative)
+The values below were recorded in the training run used for version 1.0. The pipeline regenerates them in model_metrics.json each time the model is retrained, and the Model Performance page reads them from there.
+Compliance with the model quality requirements
+Appendix B: Known Limitations and Risks
+Appendix C: Future Enhancements
+Live flow extraction from network traffic with NFStream or CICFlowMeter, so that the model scores real flows.
+Cross-dataset validation (UNSW-NB15, CIC-IDS2018), k-fold cross-validation and comparison with Decision Tree, Logistic Regression and Gradient Boosting models.
+What-If analysis: sliders that change feature values and update the prediction and SHAP chart immediately.
+Alert workflow: status (New, Investigating, Resolved, False Positive), analyst notes and an AI-correct or AI-wrong feedback button.
+Retraining from analyst feedback.
+Incident report export to PDF.
+Production hardening: role-based access, PostgreSQL, Docker packaging, HTTPS, CSRF protection and login rate limiting.
+Integration with a SIEM or ticketing system.
+Finer attack classes inside the Suspicious Attack group.
+Appendix D: Implementation File Map
+Appendix E: Document Approval
+Item | Detail
+Document | Software Requirements Specification (SRS)
+Project | Explainable AI-Based Cyber Threat Detection System (XAI-SOC)
+Version | 1.0
+Date | 25 October 2026
+Status | Final draft for supervisor review
+Prepared by | [Student name] ([Registration number])
+Supervisor | [Supervisor name]
+Department and university | [Department], [University]
+Structure followed | IEEE Std 830-1998 and ISO/IEC/IEEE 29148:2018
+Version | Date | Description | Author
+1.0 | 25 October 2026 | First complete issue for supervisor review | [Student name]
+Term | Definition
+Alert | A record created when the system classifies a network flow. It appears as one row in the alerts table.
+Analyst | The SOC staff member who uses the web console to monitor and investigate alerts.
+API | Application Programming Interface.
+CICIDS2017 | Intrusion detection benchmark dataset published by the Canadian Institute for Cybersecurity, containing labelled benign and attack flows captured over five working days.
+Confidence | The probability, from 0 to 100 percent, that the model assigns to the class it predicts.
+Confusion matrix | A table comparing the true class of each test flow with the class the model predicted.
+CSV / JSON | Comma-separated values and JavaScript Object Notation file formats.
+Flow | A summary of one network conversation (a group of related packets) described by numeric measurements. One dataset row is one flow.
+Ground truth | The known, recorded label of a flow in the dataset.
+IDS | Intrusion Detection System.
+MITRE ATT&CK | A public knowledge base of adversary tactics and techniques.
+Precision | Of all flows the model assigned to a class, the fraction that truly belong to it.
+Recall | Of all flows that truly belong to a class, the fraction the model found.
+F1-score | The harmonic mean of precision and recall. Macro F1 is the unweighted mean of the per-class F1 values.
+Random Forest | An ensemble of decision trees whose votes decide the predicted class.
+Replay | Injecting a recorded, held-out dataset event into the system as if it had just arrived.
+Risk level | The urgency of an alert: Low, Medium, High or Critical.
+SHAP | SHapley Additive exPlanations. A method that assigns each input feature a contribution to a single prediction.
+SOC | Security Operations Center.
+SRS | Software Requirements Specification (this document).
+Threat class | One of the four categories the model predicts.
+XAI | Explainable Artificial Intelligence.
+Component | Technology | Responsibility
+Training pipeline (train_model.py, features.py) | Python, pandas, scikit-learn, SHAP | Prepares data, trains and evaluates the model, exports artefacts
+Model artefacts | joblib file, JSON file, CSV file | Trained model, evaluation metrics and baselines, held-out events for replay
+Web application (app.py) | Flask, Flask-Login, Werkzeug | Routing, authentication, inference, risk assessment, statistics
+Explainability engine | SHAP TreeExplainer | Per-alert feature contributions
+Database | SQLite 3 (soc_database.db) | Persists alerts and their ground truth
+Presentation layer | Jinja2 templates, Tailwind CSS, Chart.js, JavaScript | Responsive dark SOC interface, charts and live updates
+ID | Function | Summary
+F-01 | Authentication | Login and logout for the analyst.
+F-02 | Monitoring dashboard | KPIs, threat level, charts, timeline, top ports and alerts table with search and filter.
+F-03 | Event simulation | Replay of one held-out event on demand, and an optional simulated live stream.
+F-04 | Threat classification | Four-class prediction with a confidence score.
+F-05 | Risk assessment | Transparent rule-based risk level for every alert.
+F-06 | Explainable investigation | SHAP chart, plain-English reasons, ground-truth comparison, MITRE ATT&CK reference and response steps.
+F-07 | Model performance reporting | Accuracy, per-class metrics, confusion matrix and feature importance.
+F-08 | System overview | In-application documentation of method, data and limitations.
+F-09 | Model training pipeline | Offline data preparation, training, evaluation and export.
+F-10 | Alert persistence | Storage, statistics and automatic schema upgrade.
+User class | Description | Expertise | Privileges
+SOC Analyst (primary) | Monitors alerts, investigates detections and reads model results. | Basic to intermediate security knowledge. No machine-learning expertise assumed. | All web console functions after login.
+Developer / Maintainer | Prepares data, retrains the model and deploys the application. | Python and machine-learning skills. | Command-line access to the training pipeline and application files.
+Evaluator / Supervisor (secondary) | Reviews the system and its documentation. | Academic and technical. | Same as the analyst during a demonstration.
+Aspect | Specification
+Server operating system | Windows 10 or 11, Linux or macOS
+Runtime | Python 3.9 or later
+Server resources | At least 4 GB RAM for the web application; 8 GB RAM recommended for training; free disk space for the dataset and model files
+Python libraries | Flask, Flask-Login, Werkzeug, scikit-learn, pandas, numpy, joblib, SHAP
+Client | A current version of Chrome, Edge, Firefox or Safari with JavaScript enabled
+Display | Designed for 1280 x 720 or larger; layout adapts down to phone width
+Network | Localhost access to port 5000. Internet access is needed to load the Tailwind CSS, Chart.js and web-font files from content delivery networks.
+Screen | Route | Purpose | Key elements
+Login | /login | Authenticate the analyst | Brand panel, username and password fields, show/hide password, error message, loading state
+Dashboard | / | Monitor threats | KPI cards, threat level, severity and attack-vector charts, alerts timeline, top ports, alerts table, Inject button, live stream switch
+Investigation | /alert/{id} | Explain one alert | Incident header, confidence bar, ground truth, risk rationale, plain-English reasons, SHAP chart, telemetry table, threat intelligence, response steps
+Model Performance | /performance | Show model quality | KPI cards, key findings, per-class table, confusion matrix, feature importance chart, training configuration, metric glossary
+System Overview | /about | Document the system | Project overview, pipeline, dataset, feature dictionary, threat classes, risk method, limitations
+ID | Requirement | Pri. | Ver.
+UI-01 | All screens shall share one dark theme, a sidebar (Dashboard, Threat Logs, Model Performance, System Overview, Disconnect) and a top bar. | M | I
+UI-02 | Risk levels shall use the same colours everywhere: Low green, Medium amber, High orange, Critical red. | M | I
+UI-03 | The layout shall adapt from a 360 px wide phone to a desktop display, and the sidebar shall collapse into a menu button on narrow screens. | S | T
+UI-04 | The interface shall give feedback through toast notifications for simulation results and errors. | S | D
+UI-05 | Interactive controls shall carry text or ARIA labels, and the live stream switch shall expose its state through aria-checked. | S | I
+UI-06 | Headings shall use Space Grotesk, body text Inter and data values (IP addresses, timestamps, SHAP values) JetBrains Mono. | C | I
+UI-07 | Empty tables and charts shall show a short guidance message instead of a blank area. | S | D
+UI-08 | Every page shall have a descriptive title and a browser-tab icon. | C | I
+Interface | Used for
+scikit-learn and joblib | Loading the trained Random Forest, predicting the class and its probability
+SHAP (TreeExplainer) | Computing per-feature contributions for the predicted class
+sqlite3 (Python standard library) | Storing and querying alerts with parameterised statements
+Flask, Jinja2 | Routing, request handling and server-side page templates
+Flask-Login, Werkzeug security | Session management and password-hash verification
+pandas, numpy | Data preparation, replay set handling and percentile calculation
+Chart.js 4.4.1 (CDN) | Doughnut, bar, stacked bar and SHAP charts
+Tailwind CSS 3.4.17 (CDN) | Styling and responsive layout
+Google Fonts (CDN) | Inter, Space Grotesk and JetBrains Mono typefaces
+Method | Route | Login needed | Description
+GET, POST | /login | No | Show the login form; verify credentials
+GET | /logout | Yes | End the session
+GET | / | Yes | Dashboard page
+GET | /api/stats | Yes | JSON with totals, counts per risk level and threat class, live accuracy, 20-minute timeline, top ports and threat level
+GET, POST | /simulate | Yes | Replay one event. A POST with header X-Requested-With: fetch returns JSON (status, threat, confidence, actual, correct, alert); otherwise redirects to the dashboard
+GET | /alert/{id} | Yes | Investigation page; HTTP 404 if the alert does not exist
+GET | /performance | Yes | Model performance page
+GET | /about | Yes | System overview page
+File | Format | Content | Written by | Read by
+threat_model.pkl | joblib (compressed) | Trained Random Forest | Training pipeline | Web application
+model_metrics.json | JSON | Accuracy, majority baseline, per-class report, confusion matrix, Gini and SHAP importance, normal-traffic medians, sample counts, training time and date | Training pipeline | Web application
+demo_events.csv | CSV | Up to 300 held-out test events per class: the eight features, actual_class and raw_label | Training pipeline | Web application
+ID | Requirement | Pri. | Ver.
+FR-AUTH-01 | The system shall redirect every unauthenticated request for a protected page to the login page. | M | T
+FR-AUTH-02 | The system shall verify the submitted username and password against the configured credentials, comparing the password with a stored hash and never with plain text. | M | T
+FR-AUTH-03 | After a successful login the system shall start a session and open the dashboard, or a safe relative page requested through the next parameter. | M | T
+FR-AUTH-04 | After a failed login the system shall show the message 'Invalid credentials.' without revealing which field was wrong. | M | T
+FR-AUTH-05 | The system shall reject any redirect target that contains a scheme or host name (open-redirect protection). | M | T
+FR-AUTH-06 | The logout function shall end the session and return the analyst to the login page. | M | T
+FR-AUTH-07 | An authenticated analyst who opens the login page shall be sent to the dashboard. | S | T
+FR-AUTH-08 | The username, password and session secret shall be configurable through the environment variables SOC_ADMIN_USER, SOC_ADMIN_PASS and SOC_SECRET_KEY. | S | I
+FR-AUTH-09 | The login form shall offer a show/hide password control and a loading state after submission. | C | D
+ID | Requirement | Pri. | Ver.
+FR-DASH-01 | The dashboard shall show four KPI cards: total events, critical incidents (High plus Critical alerts), model accuracy on the hold-out test set, and live verdict accuracy (share of alerts whose predicted class equals the ground truth). | M | D
+FR-DASH-02 | The dashboard shall show a threat level derived from the ten most recent alerts: HIGH when at least 3 are Critical or at least 7 are High or Critical; ELEVATED when at least 1 is Critical or at least 3 are High or Critical; otherwise NORMAL. | M | T
+FR-DASH-03 | The dashboard shall show a doughnut chart of alert counts per risk level using the colours of UI-02. | M | D
+FR-DASH-04 | The dashboard shall show a bar chart of alert counts per predicted threat class. | M | D
+FR-DASH-05 | The dashboard shall show a stacked bar chart of alerts per minute for the last 20 minutes, split by risk level. | S | D
+FR-DASH-06 | The dashboard shall list the five most frequently targeted destination ports among the 500 most recent detected threats, with the service name where known (for example 80 HTTP, 22 SSH) and a relative bar. | S | T
+FR-DASH-07 | The alerts table shall list alerts newest first with the columns incident ID, threat classification, source IP, severity, AI verdict, timestamp and an Analyze action. | M | D
+FR-DASH-08 | The AI verdict column shall show Correct, Misclassified, or a dash when no ground truth exists. | M | T
+FR-DASH-09 | The analyst shall be able to filter the table by text (IP address or threat class, not case-sensitive) and by risk level without reloading the page. | S | T
+FR-DASH-10 | The table shall have a sticky header, scroll vertically, show an empty-state message and keep at most 300 rows in the page. | S | I
+FR-DASH-11 | The Analyze action shall open the investigation page of that alert. | M | T
+FR-DASH-12 | After every injected event the system shall refresh the KPIs, charts, top ports, threat level and table without a full page reload. | M | D
+FR-DASH-13 | The system shall expose the aggregated statistics as JSON at GET /api/stats to authenticated users. | S | T
+ID | Requirement | Pri. | Ver.
+FR-SIM-01 | The Inject Simulated Attack button shall replay exactly one recorded event through the system. | M | D
+FR-SIM-02 | The event shall be drawn from the replay set (demo_events.csv): first a class chosen with probabilities Normal 20%, Brute Force 27%, Port Scanning 27% and Suspicious 26%, then a random event of that class. | M | I
+FR-SIM-03 | A replayed event shall never be one that was used to train the model. | M | A
+FR-SIM-04 | The system shall classify the event (FR-CLS) and assign its risk level (FR-RISK). | M | T
+FR-SIM-05 | The system shall assign a random IPv4 address as a placeholder source IP and the current server date and time as the timestamp. | M | I
+FR-SIM-06 | The system shall store the alert with the eight feature values, predicted class, risk level, timestamp, ground-truth class and original dataset label. | M | T
+FR-SIM-07 | For a POST request carrying the header X-Requested-With: fetch the endpoint shall return JSON with status, predicted threat, confidence, original label, a correctness flag and the new alert. Any other request shall be redirected to the dashboard. | M | T
+FR-SIM-08 | After each manual injection the interface shall show a toast with the AI verdict, its confidence and the ground truth. | S | D
+FR-SIM-09 | The Live stream switch shall start and stop automatic injection of one event every 3.5 seconds. | S | D
+FR-SIM-10 | The stream shall skip a cycle while the previous request is still running or while the browser tab is hidden. | S | T
+FR-SIM-11 | If a stream request fails, the stream shall stop and the analyst shall be notified. | S | T
+FR-SIM-12 | The stream shall raise a toast for every Critical alert. | C | D
+FR-SIM-13 | A newly added table row shall be highlighted briefly. | C | D
+FR-SIM-14 | The injection button shall be disabled while its request is in progress. | S | T
+FR-SIM-15 | The interface shall describe the stream as simulated and shall not present it as live network traffic. | M | I
+ID | Requirement | Pri. | Ver.
+FR-CLS-01 | The system shall classify each event as Normal Activity, Brute Force Attack, Port Scanning or Suspicious Attack with the trained Random Forest, using the eight features defined in Section 6.3. | M | T
+FR-CLS-02 | The system shall return the probability of the predicted class as the confidence value. | M | T
+FR-CLS-03 | Feature names and their order shall come from one shared definition used by both training and inference. | M | I
+FR-CLS-04 | At start-up the system shall stop with a clear message if a model file is missing or was trained with a different number of features, and shall tell the user to run the training pipeline. | M | T
+ID | Requirement | Pri. | Ver.
+FR-RISK-01 | Events classified as Normal Activity shall receive the risk level Low. | M | T
+FR-RISK-02 | For attack classes the system shall start from a base severity: Port Scanning is Medium, Brute Force Attack is High and Suspicious Attack is High. | M | T
+FR-RISK-03 | The system shall raise the level by one step when the event's Flow_Packets_per_s is at or above the 75th percentile of replay-set events of the same class, and lower it by one step when it is at or below the 25th percentile. | M | T
+FR-RISK-04 | The system shall lower the level by one step when the model confidence is below 60 percent. | M | T
+FR-RISK-05 | The final level shall be limited to the range Low, Medium, High, Critical. | M | T
+FR-RISK-06 | The investigation page shall show a plain-English rationale that lists each rule that applied. | S | D
+FR-RISK-07 | New alerts and the one-time upgrade of stored alerts (FR-DATA-03) shall use the same risk function. | S | I
+ID | Requirement | Pri. | Ver.
+FR-XAI-01 | The system shall provide an investigation page for each stored alert and shall return HTTP 404 for an unknown alert ID. | M | T
+FR-XAI-02 | The page header shall show the incident ID, predicted class, source IP, timestamp, risk level badge and a confidence bar with its percentage. | M | D
+FR-XAI-03 | The system shall compute the SHAP values of the predicted class for the eight stored feature values using TreeExplainer. | M | T
+FR-XAI-04 | The system shall draw a horizontal bar chart of the SHAP values of all eight features ranked by absolute value, with one colour for features that support the prediction (positive values) and another for features that argue against it (negative values). | M | D
+FR-XAI-05 | The system shall write plain-English reasons for features whose SHAP value is at least 0.05 (probability units), at most four, strongest first. If none qualifies it shall use the single strongest supporting feature. | M | T
+FR-XAI-06 | Each reason shall compare the feature value with the median of normal traffic from the training data, calling it unusually high at 1.5 times the median or more and unusually low at 0.67 times or less. The destination port shall be named with its service where known. | M | T
+FR-XAI-07 | The page shall list each feature with its human-readable value and units and its signed SHAP value. | M | D
+FR-XAI-08 | When ground truth exists the page shall show the original dataset label and whether the AI verdict was correct. | S | D
+FR-XAI-09 | The page shall show the risk rationale (FR-RISK-06). | S | D
+FR-XAI-10 | The page shall show a threat summary and the MITRE ATT&CK reference of the predicted class: T1110 Brute Force, T1046 Network Service Discovery, or analyst triage for Suspicious Attack. | S | I
+FR-XAI-11 | The page shall list recommended response steps for the predicted class (four steps for each attack class). | S | I
+FR-XAI-12 | For a stored alert recorded with an incompatible older schema the system shall show a message and return to the dashboard instead of failing. | S | T
+FR-XAI-13 | The same stored alert shall always produce the same explanation. | M | T
+ID | Requirement | Pri. | Ver.
+FR-PERF-01 | The page shall show accuracy, the majority-class baseline, macro F1 and the number of training flows, read from model_metrics.json. | M | D
+FR-PERF-02 | The page shall generate its key findings from the stored metrics (accuracy against baseline, weakest class, most influential features) so they update automatically after retraining. | S | T
+FR-PERF-03 | The page shall show precision, recall, F1, test flows and share of the test set for every class, coloured green at 0.90 or above, amber at 0.70 or above and red below 0.70. | M | D
+FR-PERF-04 | The page shall show the confusion matrix with counts and row percentages, and shall distinguish correct (diagonal) from incorrect cells. | M | D
+FR-PERF-05 | The page shall compare feature importance as the share of total mean absolute SHAP value and the share of Gini importance. | S | D
+FR-PERF-06 | The page shall show the training configuration: trees, depth, minimum leaf size, class weighting, split sizes, training time and date. | S | D
+FR-PERF-07 | The page shall explain precision, recall and F1 in plain language. | C | I
+ID | Requirement | Pri. | Ver.
+FR-DOC-01 | The overview page shall describe the project, the four-stage pipeline, the dataset and model, the feature dictionary, the threat classes with their MITRE references, the risk method, the reason for explainability, and the scope and limitations. | M | I
+FR-DOC-02 | The page shall state that dashboard events are replayed test data and that source IP addresses are placeholders. | M | I
+FR-DOC-03 | Figures such as the record count and accuracy shall be read from the stored metrics, not typed in by hand. | S | I
+ID | Requirement | Pri. | Ver.
+FR-TRN-01 | The pipeline shall locate the CSV files from a folder given on the command line, otherwise in the project folder and its sub-folders and the current folder, skipping virtual-environment folders and the replay file. | M | T
+FR-TRN-02 | The pipeline shall read each file as UTF-8 and fall back to Latin-1 if decoding fails. | M | T
+FR-TRN-03 | The pipeline shall check that all required columns exist, skip files that lack them and report a warning. | M | T
+FR-TRN-04 | The pipeline shall keep at most 40,000 randomly chosen rows per file, using a fixed random seed. | M | I
+FR-TRN-05 | The pipeline shall remove rows with infinite or missing feature values and duplicate rows. | M | T
+FR-TRN-06 | The pipeline shall clean the label text and map the dataset labels to the four classes defined in Section 6.2. | M | T
+FR-TRN-07 | The pipeline shall split the data into 80 percent training and 20 percent test using stratified sampling with random seed 42. | M | I
+FR-TRN-08 | The pipeline shall train a Random Forest with 100 trees, maximum depth 16, at least 2 samples per leaf and balanced-subsample class weights. | M | I
+FR-TRN-09 | The pipeline shall evaluate the model on the test set and compute accuracy, the majority baseline, per-class precision, recall, F1 and support, macro F1 and the confusion matrix. | M | T
+FR-TRN-10 | The pipeline shall compute, for each feature, the median over normal training traffic and over all training traffic. | M | T
+FR-TRN-11 | The pipeline shall compute the mean absolute SHAP value per feature on up to 200 test rows. A failure of this step shall not stop the pipeline. | S | T
+FR-TRN-12 | The pipeline shall export the model, the metrics file and a replay file of up to 300 test events per class. | M | T
+FR-TRN-13 | The pipeline shall print its progress and a results summary, and shall exit with a clear message when no usable data are found. | S | D
+ID | Requirement | Pri. | Ver.
+FR-DATA-01 | The system shall store every alert in the SQLite table alerts (Section 6.5). | M | T
+FR-DATA-02 | The system shall create the database and table on first start and, when the table is empty, create three starting alerts (one per attack class) from replay events. | M | T
+FR-DATA-03 | The system shall upgrade databases from earlier versions automatically: add missing columns, remove alerts from the earlier five-feature prototype and re-assess risk levels once (schema version 2). | S | T
+FR-DATA-04 | Every database statement that includes variable values shall use bound parameters. | M | I
+FR-DATA-05 | Feature values shall be stored as a JSON object keyed by feature name. | M | I
+ID | Requirement | Pri. | Ver.
+NFR-PERF-01 | The dashboard shall load and render within 3 seconds with up to 1,000 stored alerts. | M | T
+NFR-PERF-02 | One injected event shall be classified, stored and shown on the dashboard within 2 seconds. | M | T
+NFR-PERF-03 | The investigation page, including the SHAP computation, shall be ready within 3 seconds. | M | T
+NFR-PERF-04 | GET /api/stats shall respond within 500 ms with up to 10,000 stored alerts. | S | T
+NFR-PERF-05 | The web application shall start and load the model within 30 seconds. | S | T
+NFR-PERF-06 | The training pipeline shall finish within 15 minutes on the reference computer with the eight dataset files. | S | T
+NFR-PERF-07 | The page shall stay responsive during a live stream of at least 15 minutes. | S | T
+NFR-PERF-08 | The system shall hold at least 10,000 stored alerts without functional failure. | S | T
+ID | Requirement | Pri. | Ver.
+NFR-SEC-01 | Passwords shall be stored and checked only as salted hashes. | M | I
+NFR-SEC-02 | The session key and password shall come from environment variables in any deployment beyond a local demonstration. | M | I
+NFR-SEC-03 | Every page except the login page shall require an authenticated session. | M | T
+NFR-SEC-04 | Stored data shall never be executed as code. | M | I
+NFR-SEC-05 | Text taken from stored or dynamic data shall be escaped before display to prevent cross-site scripting. | M | I
+NFR-SEC-06 | SQL statements shall use bound parameters (FR-DATA-04). | M | I
+NFR-SEC-07 | A production deployment shall add HTTPS, CSRF tokens, login rate limiting and role-based access control. These are recorded as known limitations of version 1.0 (Appendix B). | C | A
+ID | Requirement | Pri. | Ver.
+NFR-REL-01 | A failed request, such as a missing alert or an unreachable server during streaming, shall produce a clear message and shall not stop the application. | M | T
+NFR-REL-02 | Each database change shall be committed as a unit; a failed change shall leave existing data unchanged. | M | I
+NFR-REL-03 | The system shall start from an empty database or from an older database without manual steps. | S | T
+NFR-REL-04 | Training shall be repeatable: the same data and seeds shall give the same split and the same model results. | S | A
+ID | Requirement | Pri. | Ver.
+NFR-USE-01 | A first-time analyst shall be able to inject an event and open its explanation within 5 minutes without training. | M | T
+NFR-USE-02 | Explanations shall use plain English and shall not require knowledge of machine learning. | M | I
+NFR-USE-03 | Text and chart colours shall keep sufficient contrast on the dark background, and meaning shall not depend on colour alone: labels shall accompany colours. | S | I
+NFR-USE-04 | Every page shall be reachable from the sidebar in one click. | S | I
+ID | Requirement | Pri. | Ver.
+NFR-XAI-01 | Every alert shall be explainable by an explanation computed from the same model that made the prediction, not from fixed text. | M | T
+NFR-XAI-02 | The wording of each explanation shall be derived from measured data (normal-traffic medians) so it stays accurate after retraining. | M | I
+NFR-XAI-03 | The interface shall state its limitations (replayed data, placeholder IP addresses, rare-class precision) on the System Overview page. | M | I
+NFR-XAI-04 | The system shall show the ground truth beside the AI verdict whenever it is known, so the analyst can judge the model. | S | D
+ID | Requirement | Pri. | Ver.
+NFR-MNT-01 | Training and inference shall share one feature definition (features.py). | M | I
+NFR-MNT-02 | The code shall be organised into separate training, web application and template files, with the templates sharing one base layout. | S | I
+NFR-MNT-03 | Model-dependent figures shall be read from generated files so that retraining updates the application without code changes. | S | T
+NFR-MNT-04 | The source code shall carry comments in professional English describing each module and function. | S | I
+NFR-MNT-05 | The system shall run on Windows, Linux and macOS and in current Chrome, Edge, Firefox and Safari. | S | T
+NFR-MNT-06 | A requirements file listing the library versions used shall accompany the source code. | S | I
+ID | Requirement | Pri. | Ver.
+NFR-LEG-01 | The CICIDS2017 dataset shall be cited in every project document and used only for research and education. | M | I
+NFR-LEG-02 | The system shall not store packet payloads or personal data. The source IP addresses it shows are random placeholders. | M | I
+NFR-LEG-03 | Third-party libraries shall be open source and used under their licences. | M | I
+NFR-LEG-04 | Any use of the model on a real network shall be limited to networks the user owns or is authorised in writing to monitor. | S | A
+ID | Requirement | Pri. | Ver.
+NFR-MDL-01 | Overall accuracy shall be at least 95 percent. | M | T
+NFR-MDL-02 | Macro F1 shall be at least 0.85. | M | T
+NFR-MDL-03 | The recall of each attack class shall be at least 0.90. | M | T
+NFR-MDL-04 | Accuracy shall exceed the majority-class baseline by at least 10 percentage points. | M | T
+NFR-MDL-05 | No test row shall appear in the training set. | M | A
+NFR-MDL-06 | The precision of every attack class shall be reported, and any class below 0.70 shall be documented as a limitation. | S | I
+ID | Class | Original CICIDS2017 labels | Meaning
+0 | Normal Activity | BENIGN | Legitimate traffic
+1 | Brute Force Attack | FTP-Patator, SSH-Patator, Web Attack - Brute Force | Repeated attempts to guess credentials
+2 | Port Scanning | PortScan | Probing ports to discover running services
+3 | Suspicious Attack | DoS Hulk, DoS GoldenEye, DoS slowloris, DoS Slowhttptest, DDoS, Bot, Web Attack - XSS, Web Attack - Sql Injection, Infiltration, Heartbleed | All other attack types, grouped so that an analyst triages them together
+No. | Feature | Dataset column | Unit | Description
+1 | Destination_Port | Destination Port | port number | TCP/UDP port targeted by the flow
+2 | Flow_Duration | Flow Duration | microseconds | Total duration of the flow
+3 | Fwd_Packets | Total Fwd Packets | packets | Packets sent from source to destination
+4 | Bwd_Packets | Total Backward Packets | packets | Packets returned from destination to source
+5 | Flow_Bytes_per_s | Flow Bytes/s | bytes per second | Data transfer rate of the flow
+6 | Flow_Packets_per_s | Flow Packets/s | packets per second | Packet rate of the flow
+7 | SYN_Flag_Count | SYN Flag Count | count | TCP SYN flags (connection requests) in the flow
+8 | Avg_Packet_Size | Average Packet Size | bytes | Mean packet size in the flow
+Item | Value
+Rows aggregated (up to 40,000 per file, 8 files) | 320,000
+Rows removed (invalid or duplicate) | 32,839
+Rows used | 287,161
+Training set (80 percent) | 229,728
+Test set (20 percent) | 57,433
+Normal Activity | 231,694
+Brute Force Attack | 1,194 (about 0.4 percent)
+Port Scanning | 19,662
+Suspicious Attack | 34,611
+Column | Type | Description
+id | INTEGER, primary key, auto-increment | Incident number
+threat_type | TEXT, not null | Predicted class name
+ip_address | TEXT, not null | Placeholder source IPv4 address
+risk_level | TEXT, not null | Low, Medium, High or Critical
+timestamp | TEXT, not null | Server local time, format YYYY-MM-DD HH:MM:SS
+log_data | TEXT, not null | JSON object mapping each of the eight feature names to its value
+actual_label | TEXT | Ground-truth class name (empty if unknown)
+actual_raw | TEXT | Original dataset label, for example SSH-Patator
+Actor | Type | Description
+SOC Analyst | Primary, human | Uses the web console to monitor, search and investigate alerts and to review model results.
+Developer | Primary, human | Runs the training pipeline and maintains the application.
+CICIDS2017 Dataset | Supporting, external | Provides the labelled flow records used for training.
+ID | Use case | Actor | Priority | Diagram
+UC-01 | Login / Logout | SOC Analyst | M | 1
+UC-02 | View Dashboard | SOC Analyst | M | 1, 2
+UC-03 | Investigate Alert | SOC Analyst | M | 1, 3
+UC-04 | Search and Filter Alerts | SOC Analyst | S | 1, 2
+UC-05 | Inject Simulated Attack | SOC Analyst | M | 1, 2
+UC-06 | Start / Stop Live Stream (Simulated) | SOC Analyst | S | 1, 2
+UC-07 | View Model Performance | SOC Analyst | M | 1
+UC-08 | View System Overview | SOC Analyst | S | 1
+UC-09 | Train and Evaluate Model | Developer, CICIDS2017 Dataset | M | 1, 4
+Field | Description
+Actor | SOC Analyst
+Description | The analyst signs in to reach the console and signs out at the end of the session.
+Preconditions | The application is running and the analyst knows the credentials.
+Main flow | 1) The analyst opens the console address. 2) The system shows the login page. 3) The analyst enters username and password and submits. 4) The system checks the credentials against the stored hash. 5) The system starts a session and opens the dashboard. 6) At the end the analyst selects Disconnect; the system ends the session and shows the login page.
+Alternative flows | A1 Invalid credentials: the system shows 'Invalid credentials.' and stays on the login page. A2 Request for any other page without a session: the system redirects to the login page.
+Postconditions | A session exists after login and no session exists after logout or a failed login.
+Requirements | FR-AUTH-01 to FR-AUTH-09; NFR-SEC-01 to NFR-SEC-03
+Field | Description
+Actor | SOC Analyst
+Description | The analyst reviews the overall threat situation.
+Preconditions | The analyst is logged in.
+Main flow | 1) The analyst opens the dashboard. 2) The system reads the alerts and statistics from the database. 3) The system shows the KPI cards, threat level, severity chart, attack-vector chart, alerts timeline, top targeted ports and the alerts table.
+Alternative flows | A1 No alerts exist: the system shows zero values and empty-state messages. A2 The analyst selects Analyze on a row: UC-03 starts (extension).
+Postconditions | The analyst has an up-to-date picture. No data is changed.
+Requirements | FR-DASH-01 to FR-DASH-08, FR-DASH-10 to FR-DASH-13; NFR-PERF-01, NFR-PERF-04
+Field | Description
+Actor | SOC Analyst
+Description | The analyst examines why the model flagged one alert.
+Preconditions | The analyst is logged in, at least one alert exists and the analyst has selected Analyze.
+Main flow | 1) The system loads the stored alert and its eight feature values. 2) The system predicts the class and confidence. 3) The system computes the SHAP values. 4) The system writes the reasons by comparing the values with normal-traffic medians. 5) The system builds the risk rationale. 6) The system shows the header, reasons, SHAP chart, telemetry table, threat summary with MITRE ATT&CK reference and response steps.
+Alternative flows | A1 The alert does not exist: the system returns HTTP 404. A2 The alert was recorded with an older schema: the system shows a message and returns to the dashboard. A3 The event has a known label: the system also shows the ground-truth comparison (extension).
+Postconditions | The analyst understands the decision. No data is changed.
+Requirements | FR-XAI-01 to FR-XAI-13; FR-RISK-06; FR-CLS-01, FR-CLS-02; NFR-PERF-03; NFR-XAI-01 to NFR-XAI-04
+Field | Description
+Actor | SOC Analyst
+Description | The analyst narrows the alerts table to the alerts of interest.
+Preconditions | The dashboard is open.
+Main flow | 1) The analyst types text in the search box or chooses a risk level. 2) The system hides every row that does not match, without reloading the page.
+Alternative flows | A1 No row matches: the system shows 'No alerts match your filter.' A2 The analyst clears the filters: all rows reappear.
+Postconditions | The table shows only the matching alerts.
+Requirements | FR-DASH-09, FR-DASH-10
+Field | Description
+Actor | SOC Analyst
+Description | The analyst replays one recorded event through the detection pipeline.
+Preconditions | The analyst is logged in and the model artefacts are loaded.
+Main flow | 1) The analyst selects Inject Simulated Attack. 2) The system chooses a class and a held-out event. 3) The system classifies the event and obtains the confidence. 4) The system assigns the risk level. 5) The system generates a placeholder IP and the timestamp and stores the alert. 6) The system returns the result; the interface shows a toast and adds the row. 7) The system refreshes the KPIs, charts, ports and threat level.
+Alternative flows | A1 The request fails: the interface shows an error toast and no row is added.
+Postconditions | A new alert with its ground truth exists and the dashboard is up to date.
+Requirements | FR-SIM-01 to FR-SIM-08, FR-SIM-14; FR-CLS-01 to FR-CLS-04; FR-RISK-01 to FR-RISK-05; FR-DATA-01, FR-DATA-04, FR-DATA-05; NFR-PERF-02
+Field | Description
+Actor | SOC Analyst
+Description | The analyst turns automatic replay on or off to demonstrate continuous monitoring.
+Preconditions | The dashboard is open.
+Main flow | 1) The analyst switches Live stream on. 2) Every 3.5 seconds the system performs UC-05 (inclusion). 3) The interface highlights the new row, refreshes the dashboard and raises a toast for each Critical alert. 4) The analyst switches the stream off and the automatic injection stops.
+Alternative flows | A1 The tab is hidden or the previous request is still running: the cycle is skipped. A2 The server cannot be reached: the stream stops and the analyst is notified.
+Postconditions | The stream state matches the position of the switch.
+Requirements | FR-SIM-09 to FR-SIM-13, FR-SIM-15; NFR-PERF-07
+Field | Description
+Actor | SOC Analyst
+Description | The analyst or an evaluator reviews how well the model performs.
+Preconditions | The analyst is logged in and the metrics file exists.
+Main flow | 1) The analyst opens Model Performance. 2) The system reads model_metrics.json. 3) The system shows the KPI cards, key findings, per-class table, confusion matrix, feature importance chart, training configuration and metric glossary.
+Alternative flows | A1 The metrics file is missing: the application does not start (FR-CLS-04).
+Postconditions | The analyst has the evidence of model quality. No data is changed.
+Requirements | FR-PERF-01 to FR-PERF-07; NFR-MDL-01 to NFR-MDL-06
+Field | Description
+Actor | SOC Analyst
+Description | The analyst reads how the system works, which data it uses and what its limits are.
+Preconditions | The analyst is logged in.
+Main flow | 1) The analyst opens System Overview. 2) The system shows the project overview, pipeline, dataset and model, feature dictionary, threat classes, risk method, explainability and limitations.
+Alternative flows | None.
+Postconditions | No data is changed.
+Requirements | FR-DOC-01 to FR-DOC-03; NFR-XAI-03
+Field | Description
+Actors | Developer (primary); CICIDS2017 Dataset (supporting)
+Description | The developer builds a new model and every artefact the web application needs.
+Preconditions | The dataset files are available and the Python libraries are installed.
+Main flow | 1) The developer runs the training command. 2) The pipeline loads the dataset files. 3) It cleans the data. 4) It maps the labels to four classes. 5) It splits the data 80/20, stratified. 6) It trains the Random Forest. 7) It evaluates the model on the test set. 8) It computes the normal-traffic medians and the global SHAP importance. 9) It exports the model, the metrics file and the replay file. 10) It prints a results summary.
+Alternative flows | A1 No CSV files are found: the pipeline lists the folders it searched and stops. A2 A file lacks required columns: it is skipped with a warning. A3 The global SHAP step fails: it is skipped with a warning.
+Postconditions | The three artefact files exist and the web application can start.
+Requirements | FR-TRN-01 to FR-TRN-13; NFR-MDL-01 to NFR-MDL-05; NFR-REL-04
+Use case | Functional requirements | Non-functional and interface requirements
+UC-01 Login / Logout | FR-AUTH-01 to 09 | NFR-SEC-01 to 03; UI-01
+UC-02 View Dashboard | FR-DASH-01 to 08 and 10 to 13; FR-DATA-01 | UI-01 to 04, UI-07; NFR-PERF-01, 04, 08
+UC-03 Investigate Alert | FR-XAI-01 to 13; FR-RISK-06; FR-CLS-01, 02 | NFR-PERF-03; NFR-USE-02; NFR-XAI-01 to 04
+UC-04 Search and Filter Alerts | FR-DASH-09, 10 | NFR-USE-01
+UC-05 Inject Simulated Attack | FR-SIM-01 to 08 and 14; FR-CLS-01 to 04; FR-RISK-01 to 05 and 07; FR-DATA-01 to 05 | NFR-PERF-02; NFR-REL-01
+UC-06 Start / Stop Live Stream | FR-SIM-09 to 13, 15 | NFR-PERF-07; NFR-REL-01
+UC-07 View Model Performance | FR-PERF-01 to 07 | NFR-MDL-01 to 06
+UC-08 View System Overview | FR-DOC-01 to 03 | NFR-XAI-03; NFR-LEG-01, 02
+UC-09 Train and Evaluate Model | FR-TRN-01 to 13 | NFR-MDL-01 to 05; NFR-REL-04; NFR-MNT-01, 03; NFR-PERF-06
+All use cases (cross-cutting) | None | NFR-SEC-04 to 07; NFR-MNT-02, 04 to 06; NFR-LEG-03, 04; NFR-REL-02, 03; UI-05, 06, 08
+Group | Prefix | Count
+Authentication | FR-AUTH | 9
+Dashboard and monitoring | FR-DASH | 13
+Simulation and live stream | FR-SIM | 15
+Threat classification | FR-CLS | 4
+Risk assessment | FR-RISK | 7
+Explainable investigation | FR-XAI | 13
+Model performance reporting | FR-PERF | 7
+System overview | FR-DOC | 3
+Training pipeline | FR-TRN | 13
+Data management | FR-DATA | 5
+Functional requirements |  | 89
+User interface | UI | 8
+Non-functional (performance, security, reliability, usability, explainability, maintainability, legal, model quality) | NFR | 43
+Total |  | 140
+Item | Value
+Rows used after cleaning | 287,161
+Training flows / test flows | 229,728 / 57,433
+Overall accuracy | 99.01 percent
+Majority-class baseline | 80.68 percent
+Macro F1 | 0.885
+Model fitting time | 10.6 seconds
+Class | Precision | Recall | F1-score | Test flows
+Normal Activity | 1.00 | 0.99 | 0.99 | 46,339
+Brute Force Attack | 0.40 | 0.98 | 0.56 | 239
+Port Scanning | 0.99 | 1.00 | 1.00 | 3,933
+Suspicious Attack | 0.99 | 0.98 | 0.99 | 6,922
+Requirement | Target | Achieved | Status
+NFR-MDL-01 Accuracy | At least 95 percent | 99.01 percent | Met
+NFR-MDL-02 Macro F1 | At least 0.85 | 0.885 | Met
+NFR-MDL-03 Recall of each attack class | At least 0.90 | 0.98, 1.00 and 0.98 | Met
+NFR-MDL-04 Margin over baseline | At least 10 points | 18.33 points | Met
+NFR-MDL-05 No test row in training | None | Single stratified split of de-duplicated data | Met by design
+NFR-MDL-06 Precision reported, below 0.70 documented | Documented | Brute Force precision 0.40, recorded as L-01 | Met
+ID | Limitation | Impact | Mitigation
+L-01 | Brute Force precision is 0.40 because the class is only about 0.4 percent of the data. | Many false alarms for this class, although recall is 0.98. | Per-class metrics are reported. Future work: threshold tuning, more data, cost-sensitive evaluation.
+L-02 | Dashboard events are replayed recorded flows, not live traffic. | Results show how the pipeline behaves, not live network performance. | The interface and documents call the stream simulated. Future work: live flow extraction.
+L-03 | Source IP addresses are random placeholders. | Address-based analysis is not meaningful. | Stated on the System Overview page. Real addresses would come with live capture.
+L-04 | One dataset from a 2017 test network. Destination port is a strong signal partly because of how the attacks were staged. | Accuracy may fall on other networks or newer attacks. | Future work: validation on UNSW-NB15 and CIC-IDS2018.
+L-05 | A random stratified split of one dataset can give optimistic scores. | Reported accuracy is a benchmark, not a guarantee. | Reported as a benchmark. Future work: cross-validation and model comparison.
+L-06 | Risk rules are heuristics and are not calibrated against real incident impact. | The risk level is a triage aid only. | Rules are published on the overview page and can be tuned.
+L-07 | Authentication is demonstration grade: one account, no CSRF tokens, no login rate limiting, plain HTTP. | Unsuitable for exposure to untrusted networks. | Run locally. Production hardening is listed in NFR-SEC-07.
+L-08 | Style and chart libraries are loaded from CDNs. | Without internet access pages lose styling and charts. | Host the assets locally for offline demonstrations.
+L-09 | SQLite and the Flask development server are used. | Not suitable for many simultaneous users. | Future work: PostgreSQL and a production server.
+L-10 | Suspicious Attack groups many attack types in one class. | The class alone does not name the specific attack. | The original dataset label is shown as ground truth. Future work: finer classes.
+File or folder | Purpose
+app.py | Flask web application: routes, authentication, inference, risk assessment, SHAP explanation, statistics and database access
+features.py | Shared definition of the eight features, class names and explanation helpers
+train_model.py | Training pipeline
+threat_model.pkl | Trained Random Forest (generated)
+model_metrics.json | Evaluation metrics and baselines (generated)
+demo_events.csv | Held-out replay events (generated)
+soc_database.db | SQLite alerts database (created automatically)
+templates/base.html | Shared layout: sidebar, top bar, toast notifications
+templates/login.html | Login page
+templates/index.html | Dashboard
+templates/alert_detail.html | Investigation page
+templates/performance.html | Model Performance page
+templates/about.html | System Overview page
+Datasets/ | CICIDS2017 CSV files
+Role | Name | Signature | Date
+Student | Syeda Zerneen Ali, Rajesh, Muzzaffar |  | 
+Supervisor | [Supervisor name] |  | 
+Evaluator | [Evaluator name] |  | 

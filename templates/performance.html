@@ -1,0 +1,207 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Model Performance{% endblock %}
+{% block page_title %}Model Performance{% endblock %}
+
+{% block content %}
+
+{# Coloured score with a small bar (green >= 0.90, amber >= 0.70, red below) #}
+{% macro score(v) %}
+    {% set color = 'emerald' if v >= 0.9 else ('amber' if v >= 0.7 else 'red') %}
+    <div class="flex items-center gap-3">
+        <span class="w-10 font-mono text-sm font-semibold text-{{ color }}-400">{{ '%.2f' % v }}</span>
+        <div class="hidden sm:block h-1.5 w-24 rounded-full bg-ink-700 overflow-hidden">
+            <div class="h-full rounded-full bg-{{ color }}-400" style="width: {{ (v * 100) | round(0) | int }}%"></div>
+        </div>
+    </div>
+{% endmacro %}
+
+<div class="mb-8">
+    <h2 class="text-2xl font-bold text-white">Model Evaluation</h2>
+    <p class="mt-1 text-sm text-slate-500">
+        Measured on <span class="font-mono text-slate-300">{{ '{:,}'.format(m.n_test) }}</span> unseen network flows
+        (20% stratified hold-out of CICIDS2017). The model never saw these rows during training.
+    </p>
+</div>
+
+<!-- KPI cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-8">
+    <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-5">
+        <p class="text-[11px] font-mono uppercase tracking-wider text-slate-500">Accuracy</p>
+        <p class="mt-3 text-3xl font-bold text-[#D6B56D]">{{ '%.2f' % accuracy }}%</p>
+        <p class="mt-1 text-xs text-slate-500">Share of flows classified correctly</p>
+    </div>
+    <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-5">
+        <p class="text-[11px] font-mono uppercase tracking-wider text-slate-500">Majority Baseline</p>
+        <p class="mt-3 text-3xl font-bold text-slate-300">{{ '%.2f' % baseline }}%</p>
+        <p class="mt-1 text-xs text-slate-500">Score if it always said "{{ baseline_name }}"</p>
+    </div>
+    <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-5">
+        <p class="text-[11px] font-mono uppercase tracking-wider text-slate-500">Macro F1-Score</p>
+        <p class="mt-3 text-3xl font-bold text-sky-300">{{ info.macro_f1 }}</p>
+        <p class="mt-1 text-xs text-slate-500">All classes weighted equally</p>
+    </div>
+    <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-5">
+        <p class="text-[11px] font-mono uppercase tracking-wider text-slate-500">Training Flows</p>
+        <p class="mt-3 text-3xl font-bold text-white">{{ '{:,}'.format(m.n_train) }}</p>
+        <p class="mt-1 text-xs text-slate-500">After cleaning and de-duplication</p>
+    </div>
+</div>
+
+<!-- Key findings -->
+<section class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6 mb-8">
+    <h3 class="text-base font-semibold text-white">Key findings</h3>
+    <ul class="mt-4 space-y-3">
+        {% for text in insights %}
+        <li class="flex gap-3 text-sm text-slate-300 leading-relaxed">
+            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-teal-400"></span>{{ text }}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+
+<!-- Per-class table -->
+<section class="rounded-xl bg-ink-900 ring-1 ring-ink-700 mb-8 overflow-hidden">
+    <div class="p-6 border-b border-ink-700">
+        <h3 class="text-base font-semibold text-white">Per-class performance</h3>
+        <p class="mt-1 text-sm text-slate-400">Accuracy alone can hide weak classes, so every class is scored separately.</p>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="text-left text-[11px] font-mono uppercase tracking-wider text-slate-500 bg-ink-800/50">
+                <tr>
+                    <th class="px-6 py-3 font-medium">Class</th>
+                    <th class="px-4 py-3 font-medium">Precision</th>
+                    <th class="px-4 py-3 font-medium">Recall</th>
+                    <th class="px-4 py-3 font-medium">F1-Score</th>
+                    <th class="px-4 py-3 font-medium text-right">Test flows</th>
+                    <th class="px-6 py-3 font-medium text-right">Share</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-ink-700/70">
+                {% for r in rows %}
+                <tr class="hover:bg-ink-800/50">
+                    <td class="px-6 py-3.5 font-medium text-white whitespace-nowrap">{{ r.name }}</td>
+                    <td class="px-4 py-3.5">{{ score(r.precision) }}</td>
+                    <td class="px-4 py-3.5">{{ score(r.recall) }}</td>
+                    <td class="px-4 py-3.5">{{ score(r.f1) }}</td>
+                    <td class="px-4 py-3.5 font-mono text-right text-slate-300">{{ '{:,}'.format(r.support) }}</td>
+                    <td class="px-6 py-3.5 font-mono text-right text-slate-500">{{ '%.1f' % r.share }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Confusion matrix + global SHAP -->
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
+
+    <section class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+        <h3 class="text-base font-semibold text-white">Confusion matrix</h3>
+        <p class="mt-1 text-sm text-slate-400">Rows are the true class, columns are the model's answer. Each cell shows flow count and the percentage of that true class.</p>
+        <div class="mt-5 overflow-x-auto">
+            <table class="w-full text-center text-sm border-separate" style="border-spacing: 4px;">
+                <thead>
+                    <tr>
+                        <th class="p-2 text-[10px] font-mono uppercase text-slate-500 text-left">Actual \ Predicted</th>
+                        {% for r in rows %}<th class="p-2 text-[11px] font-medium text-slate-300">{{ short[r.name] }}</th>{% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in matrix %}
+                    <tr>
+                        <th class="p-2 text-left text-[11px] font-medium text-slate-300 whitespace-nowrap">{{ short[row.name] }}</th>
+                        {% for cell in row.cells %}
+                        <td class="rounded-lg px-2 py-3 ring-1 ring-inset {{ 'ring-teal-500/20' if cell.diag else 'ring-ink-700' }}" style="background: {{ cell.bg }}">
+                            <div class="font-mono font-semibold {{ 'text-white' if cell.count else 'text-slate-600' }}">{{ '{:,}'.format(cell.count) }}</div>
+                            <div class="font-mono text-[10px] {{ 'text-slate-300' if cell.count else 'text-slate-700' }}">{{ '%.1f' % cell.pct }}%</div>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="mt-4 text-xs text-slate-500 leading-relaxed">
+            <span class="inline-block h-2 w-2 rounded-sm bg-teal-400/70 align-middle"></span> Diagonal cells are correct decisions.
+            <span class="inline-block h-2 w-2 rounded-sm bg-red-500/70 align-middle ml-2"></span> Red cells are mistakes, and the darker the cell the more common the mistake.
+        </p>
+    </section>
+
+    <section class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+        <h3 class="text-base font-semibold text-white">Which features matter most?</h3>
+        <p class="mt-1 text-sm text-slate-400">
+            Each feature's share of total influence. SHAP measures how much it moved real predictions;
+            Gini importance measures how often the trees used it for splitting.
+        </p>
+        <div class="relative h-80 mt-5"><canvas id="importanceChart"></canvas></div>
+    </section>
+</div>
+
+<!-- Training details + glossary -->
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+    <section class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+        <h3 class="text-base font-semibold text-white">Training configuration</h3>
+        <dl class="mt-4 divide-y divide-ink-700/70 text-sm">
+            {% for label, value in train %}
+            <div class="flex justify-between gap-6 py-2.5">
+                <dt class="text-slate-500">{{ label }}</dt>
+                <dd class="text-right font-mono text-slate-200">{{ value }}</dd>
+            </div>
+            {% endfor %}
+        </dl>
+    </section>
+
+    <section class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+        <h3 class="text-base font-semibold text-white">How to read these metrics</h3>
+        <dl class="mt-4 space-y-4 text-sm">
+            <div><dt class="font-semibold text-[#D6B56D]">Precision</dt>
+                <dd class="mt-0.5 text-slate-400 leading-relaxed">Of all events the model flagged as a class, how many really belonged to it. Low precision means many false alarms.</dd></div>
+            <div><dt class="font-semibold text-sky-300">Recall</dt>
+                <dd class="mt-0.5 text-slate-400 leading-relaxed">Of all real events of a class, how many the model caught. Low recall means missed attacks.</dd></div>
+            <div><dt class="font-semibold text-violet-300">F1-Score</dt>
+                <dd class="mt-0.5 text-slate-400 leading-relaxed">The balance of precision and recall in one number (1.00 is perfect).</dd></div>
+            <div><dt class="font-semibold text-teal-300">Why it matters in a SOC</dt>
+                <dd class="mt-0.5 text-slate-400 leading-relaxed">A missed attack is usually costlier than a false alarm, so high recall on attack classes is the priority, while precision decides how much analyst time is wasted.</dd></div>
+        </dl>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    const chartData = {{ chart | tojson }};
+    Chart.defaults.font.family = "'JetBrains Mono', monospace";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#94a3b8';
+
+    const datasets = [];
+    if (chartData.shap.length) {
+        datasets.push({ label: 'SHAP (mean |impact|)', data: chartData.shap,
+                        backgroundColor: 'rgba(45,212,191,0.85)', borderRadius: 4, maxBarThickness: 16 });
+    }
+    datasets.push({ label: 'Gini importance', data: chartData.gini,
+                    backgroundColor: 'rgba(16,185,129,0.75)', borderRadius: 4, maxBarThickness: 16 });
+
+    new Chart(document.getElementById('importanceChart'), {
+        type: 'bar',
+        data: { labels: chartData.labels, datasets },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { color: '#e2e8f0', usePointStyle: true, boxWidth: 8, padding: 16 } },
+                tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.x.toFixed(1)}%` } }
+            },
+            scales: {
+                x: { grid: { color: 'rgba(148,163,184,0.08)' }, title: { display: true, text: 'Share of total importance (%)' } },
+                y: { grid: { display: false }, ticks: { color: '#e2e8f0' } }
+            }
+        }
+    });
+</script>
+{% endblock %}
+

@@ -1,0 +1,594 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Security Operations Center{% endblock %}
+
+{% block head %}
+<style>
+    @keyframes rowFlash {
+        from { background-color: rgba(45, 212, 191, .13); }
+        to { background-color: transparent; }
+    }
+    .row-new { animation: rowFlash 2.2s ease-out; }
+    .soc-section-label {
+        font-size: 10px;
+        letter-spacing: .16em;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+    .soc-panel {
+        background: #172333;
+        border: 1px solid rgba(148,163,184,.13);
+        border-radius: 10px;
+    }
+    .soc-kpi {
+        background: #172333;
+        border: 1px solid rgba(148,163,184,.13);
+        border-radius: 10px;
+        padding: 19px;
+        position: relative;
+        overflow: hidden;
+    }
+    .soc-kpi::after {
+        content: "";
+        position: absolute;
+        left: 0; top: 0; bottom: 0;
+        width: 3px;
+        background: var(--kpi-accent, #2dd4bf);
+    }
+    .soc-kpi-value {
+        font-size: 30px;
+        line-height: 1.2;
+        font-weight: 700;
+        letter-spacing: -.04em;
+        color: #e2e8f0;
+        margin-top: 13px;
+    }
+    .soc-chart-wrap { position: relative; height: 260px; }
+    .soc-table th {
+        background: #202E40;
+        color: #94a3b8;
+        font-size: 10px;
+        letter-spacing: .1em;
+        text-transform: uppercase;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .soc-table td { white-space: nowrap; }
+    .soc-table tbody tr:hover { background: rgba(45,212,191,.035); }
+    .soc-control {
+        background: #111B28;
+        border: 1px solid rgba(148,163,184,.18);
+        color: #e2e8f0;
+        border-radius: 7px;
+    }
+    .soc-control:focus {
+        outline: none;
+        border-color: rgba(45,212,191,.55);
+        box-shadow: 0 0 0 2px rgba(45,212,191,.08);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{% macro severity_badge(risk) %}
+    {% set styles = {
+        'Critical': 'bg-red-500/15 text-red-400 ring-red-500/30',
+        'High': 'bg-orange-500/15 text-orange-400 ring-orange-500/30',
+        'Medium': 'bg-amber-500/15 text-amber-400 ring-amber-500/30',
+        'Low': 'bg-emerald-500/15 text-emerald-400 ring-emerald-500/30'
+    } %}
+    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold ring-1 ring-inset {{ styles.get(risk, styles['Low']) }}">
+        <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ risk }}
+    </span>
+{% endmacro %}
+
+{% set tone_classes = {'green': 'text-emerald-400', 'amber': 'text-amber-400', 'red': 'text-red-400'} %}
+
+<div class="space-y-6">
+
+    <!-- COMMAND HEADER -->
+    <section class="soc-panel p-5">
+        <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
+            <div>
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+                    <span class="soc-section-label">Security Operations / Monitoring</span>
+                    <span class="text-slate-600 text-xs">/</span>
+                    <span class="text-xs text-slate-500">CICIDS2017</span>
+                </div>
+                <h2 class="text-2xl font-semibold tracking-tight text-slate-100">
+                    Threat Intelligence Center
+                </h2>
+                <p class="text-sm text-slate-400 mt-1.5">
+                    AI-powered network threat detection and explainable security analytics
+                </p>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-xs">
+                    <span class="text-slate-500">ENGINE
+                        <span class="text-emerald-400 font-semibold ml-1">ONLINE</span>
+                    </span>
+                    <span class="text-slate-700">|</span>
+                    <span class="text-slate-500">CURRENT THREAT LEVEL
+                        <span id="threatLevel" class="font-semibold ml-1 {{ tone_classes[stats.threat_level.tone] }}">{{ stats.threat_level.label }}</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-slate-700/70 bg-[#172333]">
+                    <button id="streamToggle" type="button" role="switch" aria-checked="false" aria-label="Toggle simulated live stream"
+                        class="relative h-6 w-11 shrink-0 rounded-full bg-ink-700 ring-1 ring-ink-600 transition-colors">
+                        <span id="streamKnob" class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-slate-300 transition-transform"></span>
+                    </button>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-200">Live stream</p>
+                        <p id="streamStatus" class="text-[10px] font-mono text-slate-500 mt-0.5">Simulated · off</p>
+                    </div>
+                </div>
+
+                <button id="injectBtn" type="button"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-xs font-semibold text-[#0F1722] bg-[#2DD4BF] hover:bg-[#5EEAD4] shadow-[0_4px_18px_rgba(45,212,191,0.14)] hover:shadow-[0_6px_22px_rgba(45,212,191,0.24)] transition disabled:opacity-60 disabled:cursor-not-allowed">
+                    <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>
+                    </svg>
+                    <span id="injectLabel">Inject Simulated Attack</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- KPI METRICS -->
+    <section>
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="soc-section-label">Security performance indicators</h3>
+            <span class="text-[10px] font-mono text-slate-600">MODEL OVERVIEW</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+
+            <div class="soc-kpi" style="--kpi-accent:#60A5FA">
+                <div class="flex justify-between items-center">
+                    <p class="text-xs font-medium text-slate-400">Total Events</p>
+                    <span class="text-[10px] text-sky-300/80 font-mono">EVENTS</span>
+                </div>
+                <p id="kpiTotal" class="soc-kpi-value">{{ stats.total }}</p>
+                <p class="text-xs text-slate-500 mt-2">Processed by AI engine</p>
+            </div>
+
+            <div class="soc-kpi" style="--kpi-accent:#ef535b">
+                <div class="flex justify-between items-center">
+                    <p class="text-xs font-medium text-slate-400">Critical Incidents</p>
+                    <span class="text-[10px] text-red-400/80 font-mono">ALERTS</span>
+                </div>
+                <p id="kpiCritical" class="soc-kpi-value text-red-400">{{ stats.critical }}</p>
+                <p class="text-xs text-slate-500 mt-2">High + Critical severity</p>
+            </div>
+
+            <div class="soc-kpi" style="--kpi-accent:#D6B56D">
+                <div class="flex justify-between items-center">
+                    <p class="text-xs font-medium text-slate-400">Model Accuracy</p>
+                    <span class="text-[10px] text-[#D6B56D]/80 font-mono">TEST DATA</span>
+                </div>
+                <p class="soc-kpi-value text-[#D6B56D]">{{ model.accuracy }}</p>
+                <p class="text-xs text-slate-500 mt-2">Unseen hold-out test data</p>
+            </div>
+
+            <div class="soc-kpi" style="--kpi-accent:#a78bfa">
+                <div class="flex justify-between items-center">
+                    <p class="text-xs font-medium text-slate-400">Live Verdict Accuracy</p>
+                    <span class="text-[10px] text-violet-300/80 font-mono">VERDICTS</span>
+                </div>
+                <p id="kpiLive" class="soc-kpi-value text-violet-300">{{ (stats.live_accuracy ~ '%') if stats.live_accuracy is not none else '—' }}</p>
+                <p class="text-xs text-slate-500 mt-2">AI verdict vs ground truth</p>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- THREAT ANALYTICS -->
+    <section>
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="soc-section-label">Threat analytics</h3>
+            <span class="text-[10px] font-mono text-slate-600">CLASSIFICATION INSIGHTS</span>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-3">
+            <div class="soc-panel p-4 xl:col-span-2">
+                <div class="flex items-center justify-between mb-1">
+                    <h3 class="text-sm font-semibold text-slate-200">Threat Severity</h3>
+                    <span class="text-[10px] text-slate-500 font-mono">DISTRIBUTION</span>
+                </div>
+                <p class="text-xs text-slate-500 mb-4">Alerts by risk classification</p>
+                <div class="soc-chart-wrap">
+                    <canvas id="severityChart"></canvas>
+                </div>
+            </div>
+
+            <div class="soc-panel p-4 xl:col-span-3">
+                <div class="flex items-center justify-between mb-1">
+                    <h3 class="text-sm font-semibold text-slate-200">Attack Vectors</h3>
+                    <span class="text-[10px] text-slate-500 font-mono">AI CLASSIFICATION</span>
+                </div>
+                <p class="text-xs text-slate-500 mb-4">Detected network threat categories</p>
+                <div class="soc-chart-wrap">
+                    <canvas id="threatChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- NETWORK MONITORING -->
+    <section>
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="soc-section-label">Network activity monitoring</h3>
+            <span class="text-[10px] font-mono text-slate-600">RECENT 20 MINUTES</span>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-3">
+            <div class="soc-panel p-4 xl:col-span-3">
+                <h3 class="text-sm font-semibold text-slate-200">Threat Activity Timeline</h3>
+                <p class="text-xs text-slate-500 mt-1 mb-4">Alert volume grouped by severity</p>
+                <div class="relative h-72">
+                    <canvas id="timelineChart"></canvas>
+                </div>
+            </div>
+
+            <div class="soc-panel p-4 xl:col-span-2">
+                <h3 class="text-sm font-semibold text-slate-200">Top Targeted Ports</h3>
+                <p class="text-xs text-slate-500 mt-1 mb-5">Destination ports of detected threats</p>
+                <div id="topPorts" class="space-y-5"></div>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+<!-- THREAT LOGS -->
+<section id="alerts" class="soc-panel overflow-hidden">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 p-5 border-b border-slate-700/60">
+        <div>
+            <div class="flex items-center gap-2 mb-1.5">
+                <span class="h-1.5 w-1.5 rounded-full bg-teal-400"></span>
+                <h3 class="text-sm font-semibold text-slate-100">Active Threat Logs</h3>
+            </div>
+            <p class="text-xs text-slate-500">
+                Events replayed from unseen CICIDS2017 test data. Select Analyze to inspect SHAP explanations.
+            </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+            <input id="searchInput" type="text" placeholder="Search IP or threat..."
+                class="soc-control w-full sm:w-56 px-3 py-2 text-xs placeholder-slate-600">
+            <select id="riskFilter" class="soc-control px-3 py-2 text-xs">
+                <option value="">All severities</option>
+                <option>Critical</option>
+                <option>High</option>
+                <option>Medium</option>
+                <option>Low</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="overflow-auto max-h-[480px]">
+        <table class="soc-table min-w-full text-sm">
+            <thead class="sticky top-0 text-left">
+                <tr class="border-b border-slate-700/70">
+                    <th class="px-5 py-3">Incident</th>
+                    <th class="px-5 py-3">Threat Classification</th>
+                    <th class="px-5 py-3">Source IP</th>
+                    <th class="px-5 py-3">Severity</th>
+                    <th class="px-5 py-3">AI Verdict</th>
+                    <th class="px-5 py-3">Timestamp</th>
+                    <th class="px-5 py-3 text-right">Action</th>
+                </tr>
+            </thead>
+
+            <tbody id="alertRows" class="divide-y divide-slate-700/50">
+                {% for alert in alerts %}
+                <tr class="transition"
+                    data-risk="{{ alert.risk }}"
+                    data-text="{{ (alert.type ~ ' ' ~ alert.ip) | lower }}">
+                    <td class="px-5 py-3.5 font-mono text-xs text-slate-500">#{{ alert.id }}</td>
+                    <td class="px-5 py-3.5 font-medium text-slate-200">{{ alert.type }}</td>
+                    <td class="px-5 py-3.5 font-mono text-xs text-sky-300">{{ alert.ip }}</td>
+                    <td class="px-5 py-3.5">{{ severity_badge(alert.risk) }}</td>
+                    <td class="px-5 py-3.5">
+                        {% if alert.correct is none %}
+                            <span class="text-slate-600">—</span>
+                        {% elif alert.correct %}
+                            <span class="text-xs font-semibold text-emerald-400">✓ Correct</span>
+                        {% else %}
+                            <span class="text-xs font-semibold text-red-400">✕ Misclassified</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-5 py-3.5 font-mono text-xs text-slate-400">{{ alert.time }}</td>
+                    <td class="px-5 py-3.5 text-right">
+                        <a href="{{ url_for('alert_detail', alert_id=alert.id) }}"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-teal-300 bg-teal-400/10 ring-1 ring-inset ring-teal-400/20 hover:bg-teal-400/15 transition">
+                            Analyze
+                            <svg class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                            </svg>
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr id="emptyRow">
+                    <td colspan="7" class="px-5 py-12 text-center text-slate-500">
+                        No alerts yet. Click "Inject Simulated Attack" to generate one.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p id="noMatch" class="hidden px-5 py-10 text-center text-sm text-slate-500">
+            No alerts match your filter.
+        </p>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    // ---------- Data from Flask ----------
+    let stats = {{ stats | tojson }};
+    const RISKS = {{ stats.by_risk.keys() | list | tojson }};                       // Low, Medium, High, Critical
+    const RISK_COLORS = { Low: '#10b981', Medium: '#f59e0b', High: '#f97316', Critical: '#ef4444' };
+    const BADGE = {
+        Critical: 'bg-red-500/15 text-red-400 ring-red-500/30',
+        High: 'bg-orange-500/15 text-orange-400 ring-orange-500/30',
+        Medium: 'bg-amber-500/15 text-amber-400 ring-amber-500/30',
+        Low: 'bg-emerald-500/15 text-emerald-400 ring-emerald-500/30'
+    };
+    const TONES = { green: 'text-emerald-400', amber: 'text-amber-400', red: 'text-red-400' };
+    const ALERT_BASE = "{{ url_for('alert_detail', alert_id=0) }}".slice(0, -1);   // "/alert/"
+    const SIMULATE_URL = "{{ url_for('simulate') }}";
+    const STATS_URL = "{{ url_for('api_stats') }}";
+
+    // ---------- Chart defaults ----------
+    Chart.defaults.font.family = "'JetBrains Mono', monospace";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#94a3b8';
+    const legendOpts = { position: 'bottom', labels: { color: '#e2e8f0', usePointStyle: true, boxWidth: 8, padding: 16 } };
+
+    // ---------- Severity doughnut (colours follow the label order) ----------
+    const severityChart = new Chart(document.getElementById('severityChart'), {
+        type: 'doughnut',
+        data: {
+            labels: RISKS,
+            datasets: [{
+                data: RISKS.map(r => stats.by_risk[r]),
+                backgroundColor: RISKS.map(r => RISK_COLORS[r]),
+                borderColor: '#172333', borderWidth: 3, hoverOffset: 8
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: legendOpts } }
+    });
+
+    // ---------- Attack vectors bar ----------
+    const barCtx = document.getElementById('threatChart').getContext('2d');
+    const gradient = barCtx.createLinearGradient(0, 0, 0, 260);
+    gradient.addColorStop(0, 'rgba(96, 165, 250, 0.85)');
+    gradient.addColorStop(1, 'rgba(96, 165, 250, 0.08)');
+    const threatChart = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+            labels: Object.keys(stats.by_threat),
+            datasets: [{ data: Object.values(stats.by_threat), backgroundColor: gradient,
+                         borderColor: '#60A5FA', borderWidth: 1, borderRadius: 6, maxBarThickness: 56 }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#e2e8f0' } },
+                y: { beginAtZero: true, grid: { color: 'rgba(148,163,184,0.08)' }, ticks: { stepSize: 1, color: '#94a3b8' } }
+            }
+        }
+    });
+
+    // ---------- Alerts over time (stacked by severity) ----------
+    const timelineChart = new Chart(document.getElementById('timelineChart'), {
+        type: 'bar',
+        data: {
+            labels: stats.timeline.labels,
+            datasets: RISKS.map(r => ({ label: r, data: stats.timeline.series[r],
+                                        backgroundColor: RISK_COLORS[r], borderRadius: 3, stack: 'risk' }))
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: legendOpts },
+            scales: {
+                x: { stacked: true, grid: { display: false }, ticks: { color: '#94a3b8', maxTicksLimit: 10 } },
+                y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(148,163,184,0.08)' }, ticks: { stepSize: 1, color: '#94a3b8' } }
+            }
+        }
+    });
+
+    // ---------- Helpers ----------
+    function esc(value) {
+        return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function renderPorts(list) {
+        const el = document.getElementById('topPorts');
+        if (!list.length) {
+            el.innerHTML = '<p class="text-sm text-slate-500">No attack traffic recorded yet.</p>';
+            return;
+        }
+        el.innerHTML = list.map(p => `
+            <div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-200"><span class="font-mono text-teal-300">${p.port}</span>
+                        ${p.service ? '<span class="text-slate-500"> &middot; ' + esc(p.service) + '</span>' : ''}</span>
+                    <span class="font-mono text-slate-400">${p.count}</span>
+                </div>
+                <div class="mt-1.5 h-1.5 rounded-full bg-ink-700 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-400" style="width:${p.pct}%"></div>
+                </div>
+            </div>`).join('');
+    }
+
+    function applyStats(s) {
+        stats = s;
+        document.getElementById('kpiTotal').textContent = s.total;
+        document.getElementById('kpiCritical').textContent = s.critical;
+        document.getElementById('kpiLive').textContent = s.live_accuracy !== null ? s.live_accuracy + '%' : '\u2014';
+
+        const level = document.getElementById('threatLevel');
+        level.textContent = s.threat_level.label;
+        level.classList.remove(...Object.values(TONES));
+        level.classList.add(TONES[s.threat_level.tone]);
+
+        severityChart.data.datasets[0].data = RISKS.map(r => s.by_risk[r]);
+        severityChart.update();
+        threatChart.data.labels = Object.keys(s.by_threat);
+        threatChart.data.datasets[0].data = Object.values(s.by_threat);
+        threatChart.update();
+        timelineChart.data.labels = s.timeline.labels;
+        timelineChart.data.datasets.forEach((d, i) => { d.data = s.timeline.series[RISKS[i]]; });
+        timelineChart.update();
+        renderPorts(s.top_ports);
+    }
+
+    async function refreshStats() {
+        const res = await fetch(STATS_URL);
+        if (!res.ok) throw new Error('stats failed');
+        applyStats(await res.json());
+    }
+
+    // ---------- Table ----------
+    const tbody = document.getElementById('alertRows');
+
+    function rowHtml(a) {
+        const verdict = a.correct === null || a.correct === undefined
+            ? '<span class="text-slate-600">&mdash;</span>'
+            : a.correct
+                ? '<span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">&#10003; Correct</span>'
+                : '<span class="inline-flex items-center gap-1 text-xs font-semibold text-red-400">&#10007; Misclassified</span>';
+        return `
+            <tr class="hover:bg-ink-800/60 transition row-new" data-risk="${esc(a.risk)}" data-text="${esc((a.type + ' ' + a.ip).toLowerCase())}">
+                <td class="px-5 py-3.5 font-mono text-slate-500">#${a.id}</td>
+                <td class="px-5 py-3.5 font-medium text-white">${esc(a.type)}</td>
+                <td class="px-5 py-3.5 font-mono text-sky-300">${esc(a.ip)}</td>
+                <td class="px-5 py-3.5"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ring-1 ring-inset ${BADGE[a.risk] || BADGE.Low}"><span class="h-1.5 w-1.5 rounded-full bg-current"></span>${esc(a.risk)}</span></td>
+                <td class="px-5 py-3.5">${verdict}</td>
+                <td class="px-5 py-3.5 font-mono text-xs text-slate-400">${esc(a.time)}</td>
+                <td class="px-5 py-3.5 text-right"><a href="${ALERT_BASE}${a.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold font-mono text-teal-300 bg-teal-500/10 ring-1 ring-inset ring-teal-500/30 hover:bg-teal-500/20 transition">Analyze</a></td>
+            </tr>`;
+    }
+
+    function addRow(a) {
+        const empty = document.getElementById('emptyRow');
+        if (empty) empty.remove();
+        const tpl = document.createElement('template');
+        tpl.innerHTML = rowHtml(a).trim();
+        tbody.prepend(tpl.content.firstElementChild);
+        while (tbody.children.length > 300) tbody.lastElementChild.remove();   // keep the page light
+        applyFilter();
+    }
+
+    // ---------- Filter ----------
+    const searchInput = document.getElementById('searchInput');
+    const riskFilter = document.getElementById('riskFilter');
+    const noMatch = document.getElementById('noMatch');
+
+    function applyFilter() {
+        const rows = [...document.querySelectorAll('#alertRows tr[data-risk]')];
+        const query = searchInput.value.trim().toLowerCase();
+        const risk = riskFilter.value;
+        let visible = 0;
+        rows.forEach(tr => {
+            const show = (!risk || tr.dataset.risk === risk) && (!query || tr.dataset.text.includes(query));
+            tr.classList.toggle('hidden', !show);
+            if (show) visible++;
+        });
+        noMatch.classList.toggle('hidden', visible > 0 || rows.length === 0);
+    }
+    searchInput.addEventListener('input', applyFilter);
+    riskFilter.addEventListener('change', applyFilter);
+
+    // ---------- Inject one simulated event (used by the button and the live stream) ----------
+    let busy = false;
+
+    async function injectOne() {
+        const res = await fetch(SIMULATE_URL, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } });
+        if (!res.ok) throw new Error('simulate failed');
+        const data = await res.json();
+        addRow(data.alert);
+        await refreshStats();
+        return data;
+    }
+
+    const injectBtn = document.getElementById('injectBtn');
+    const injectLabel = document.getElementById('injectLabel');
+
+    injectBtn.addEventListener('click', async () => {
+        if (busy) return;
+        busy = true;
+        injectBtn.disabled = true;
+        injectLabel.textContent = 'Injecting...';
+        try {
+            const d = await injectOne();
+            showToast(`AI verdict: ${d.threat} (${(d.confidence * 100).toFixed(1)}%) | Ground truth: ${d.actual} ${d.correct ? '\u2713' : '\u2717'}`,
+                      d.correct ? 'success' : 'error');
+        } catch (err) {
+            showToast('Simulation failed. Check the Flask console.', 'error');
+        } finally {
+            busy = false;
+            injectBtn.disabled = false;
+            injectLabel.textContent = 'Inject Simulated Attack';
+        }
+    });
+
+    // ---------- Simulated live stream ----------
+    const STREAM_MS = 3500;
+    const toggle = document.getElementById('streamToggle');
+    const knob = document.getElementById('streamKnob');
+    const streamStatus = document.getElementById('streamStatus');
+    let timer = null;
+
+    async function streamTick() {
+        if (busy || document.hidden) return;          // skip while another request runs or the tab is hidden
+        busy = true;
+        try {
+            const d = await injectOne();
+            if (d.alert.risk === 'Critical') showToast(`Critical: ${d.threat} from ${d.alert.ip}`, 'error');
+        } catch (err) {
+            setStream(false);
+            showToast('Live stream stopped: server not reachable.', 'error');
+        } finally {
+            busy = false;
+        }
+    }
+
+    function setStream(on) {
+        toggle.setAttribute('aria-checked', on);
+        toggle.classList.toggle('bg-teal-400', on);
+        toggle.classList.toggle('bg-ink-700', !on);
+        knob.classList.toggle('translate-x-5', on);
+        knob.classList.toggle('bg-ink-950', on);
+        knob.classList.toggle('bg-slate-300', !on);
+        streamStatus.textContent = on ? `Simulated \u00b7 new event every ${STREAM_MS / 1000}s` : 'Simulated \u00b7 off';
+        streamStatus.classList.toggle('text-teal-300', on);
+        streamStatus.classList.toggle('text-slate-500', !on);
+        clearInterval(timer);
+        timer = on ? setInterval(streamTick, STREAM_MS) : null;
+    }
+    toggle.addEventListener('click', () => setStream(toggle.getAttribute('aria-checked') !== 'true'));
+
+    // ---------- First paint ----------
+    renderPorts(stats.top_ports);
+</script>
+{% endblock %}
+
+
+
+
+
+
+

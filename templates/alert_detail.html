@@ -1,0 +1,172 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Incident #{{ alert.id }}{% endblock %}
+{% block page_title %}XAI Investigation{% endblock %}
+
+{% block content %}
+{% macro badge(risk) %}
+    {% set styles = {
+        'Critical': 'bg-red-500/15 text-red-400 ring-red-500/30',
+        'High': 'bg-orange-500/15 text-orange-400 ring-orange-500/30',
+        'Medium': 'bg-amber-500/15 text-amber-400 ring-amber-500/30',
+        'Low': 'bg-emerald-500/15 text-emerald-400 ring-emerald-500/30' } %}
+    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ring-1 ring-inset {{ styles.get(risk, styles['Low']) }}">
+        <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ risk }}
+    </span>
+{% endmacro %}
+
+<a href="{{ url_for('dashboard') }}" class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-teal-300 mb-5">
+    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+    Back to dashboard
+</a>
+
+<!-- Incident header -->
+<div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6 mb-6">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div>
+            <p class="text-[11px] font-mono uppercase tracking-wider text-slate-500">Incident #{{ alert.id }}</p>
+            <h2 class="mt-1 text-2xl font-bold text-white">{{ alert.type }}</h2>
+            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                <span class="font-mono text-sky-300">{{ alert.ip }}</span>
+                <span class="font-mono text-slate-400">{{ alert.time }}</span>
+                {{ badge(alert.risk) }}
+            </div>
+            {% if alert.actual %}
+            <div class="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 rounded-lg bg-ink-800/70 ring-1 ring-ink-700 text-xs">
+                <span class="font-mono uppercase tracking-wider text-slate-500">Ground truth</span>
+                <span class="font-mono text-white">{{ alert.actual_raw }}</span>
+                {% if alert.correct %}<span class="font-semibold text-emerald-400">&#10003; AI verdict correct</span>
+                {% else %}<span class="font-semibold text-red-400">&#10007; AI verdict differs ({{ alert.actual }})</span>{% endif %}
+            </div>
+            {% endif %}
+            <p class="mt-4 max-w-xl text-xs leading-relaxed text-slate-500">
+                <span class="font-medium text-slate-400">Risk rationale:</span> {{ risk_reason }}
+            </p>
+        </div>
+        <div class="w-full lg:w-72">
+            <div class="flex justify-between text-xs font-mono text-slate-400 mb-1.5">
+                <span>Model confidence</span><span class="text-white font-semibold">{{ alert.confidence }}%</span>
+            </div>
+            <div class="h-2 rounded-full bg-ink-700 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-400" style="width: {{ alert.confidence }}%"></div>
+            </div>
+            <p class="mt-2 text-[11px] text-slate-500">Probability the Random Forest assigns to this class.</p>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+    <!-- LEFT: explanation -->
+    <div class="xl:col-span-2 space-y-6">
+
+        <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+            <h3 class="text-base font-semibold text-white">Why was this event flagged?</h3>
+            <p class="mt-1 text-sm text-slate-400">
+                The factors below had the strongest influence on the model's decision, translated into plain language for the analyst.
+            </p>
+            <ol class="mt-5 space-y-3">
+                {% for reason in reasons %}
+                <li class="flex gap-4 p-4 rounded-lg bg-ink-800/70 ring-1 ring-ink-700">
+                    <span class="h-7 w-7 shrink-0 rounded-full bg-teal-500/15 text-teal-300 flex items-center justify-center text-xs font-mono font-bold">{{ loop.index }}</span>
+                    <p class="text-sm text-slate-200 leading-relaxed">{{ reason }}</p>
+                </li>
+                {% endfor %}
+            </ol>
+        </div>
+
+        <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+            <h3 class="text-base font-semibold text-white">Feature contribution (SHAP)</h3>
+            <p class="mt-1 text-sm text-slate-400">
+                Each bar shows how much a feature pushed the model towards the predicted class. Cyan bars support the prediction; amber bars argue against it.
+            </p>
+            <div class="relative h-72 mt-5"><canvas id="shapChart"></canvas></div>
+            <p class="mt-4 text-xs text-slate-500 leading-relaxed">
+                SHAP (SHapley Additive exPlanations) assigns every feature a fair share of the prediction using game theory, which makes the decision auditable instead of a black box.
+            </p>
+        </div>
+    </div>
+
+    <!-- RIGHT: telemetry + response -->
+    <div class="space-y-6">
+
+        <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+            <h3 class="text-base font-semibold text-white">Event telemetry</h3>
+            <table class="mt-4 w-full text-sm">
+                <thead class="text-[11px] font-mono uppercase text-slate-500 text-left">
+                    <tr><th class="pb-2 font-medium">Feature</th><th class="pb-2 font-medium">Value</th><th class="pb-2 font-medium text-right">SHAP</th></tr>
+                </thead>
+                <tbody class="divide-y divide-ink-700/70">
+                    {% for c in contributions %}
+                    <tr>
+                        <td class="py-2.5 text-slate-300">{{ c.label }}</td>
+                        <td class="py-2.5 font-mono text-white whitespace-nowrap">{{ c.display }}</td>
+                        <td class="py-2.5 font-mono text-right {{ 'text-violet-300' if c.impact > 0 else 'text-amber-400' }}">{{ '%+.3f' % c.impact }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if playbook %}
+        <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+            <h3 class="text-base font-semibold text-white">Threat intelligence</h3>
+            <p class="mt-3 text-sm text-slate-300 leading-relaxed">{{ playbook.summary }}</p>
+            <div class="mt-4 px-3 py-2.5 rounded-lg bg-emerald-500/10 ring-1 ring-inset ring-emerald-500/25">
+                <p class="text-[10px] font-mono uppercase tracking-wider text-violet-300">MITRE ATT&amp;CK</p>
+                <p class="mt-0.5 text-sm font-medium text-white">{{ playbook.mitre }}</p>
+            </div>
+        </div>
+
+        <div class="rounded-xl bg-ink-900 ring-1 ring-ink-700 p-6">
+            <h3 class="text-base font-semibold text-white">Recommended response</h3>
+            <ul class="mt-4 space-y-3">
+                {% for action in playbook.actions %}
+                <li class="flex gap-3 text-sm text-slate-300 leading-relaxed">
+                    <svg class="h-5 w-5 shrink-0 text-emerald-400 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    {{ action }}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    const data = {{ contributions | tojson }};
+
+    Chart.defaults.font.family = "'JetBrains Mono', monospace";
+    Chart.defaults.color = '#94a3b8';
+
+    new Chart(document.getElementById('shapChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(d => d.label),
+            datasets: [{
+                data: data.map(d => d.impact),
+                backgroundColor: data.map(d => d.impact >= 0 ? 'rgba(45,212,191,0.8)' : 'rgba(245,158,11,0.8)'),
+                borderRadius: 4,
+                maxBarThickness: 28
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { label: ctx => ` SHAP value: ${ctx.parsed.x.toFixed(4)}` } }
+            },
+            scales: {
+                x: { grid: { color: 'rgba(148,163,184,0.08)' }, title: { display: true, text: 'Impact on predicted class' } },
+                y: { grid: { display: false }, ticks: { color: '#e2e8f0' } }
+            }
+        }
+    });
+</script>
+{% endblock %}
+

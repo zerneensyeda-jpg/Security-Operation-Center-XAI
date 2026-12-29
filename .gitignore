@@ -1,0 +1,16 @@
+dataset/
+__pycache__/
+*.pyc
+venv/
+.venv/
+.pytest_cache/
+backups/
+UI_Backup_*/
+requirements (1).txt
+files.zip
+soc_database.db
+*.log
+.env
+pytest (1).ini
+*.before_*
+*_backup.py

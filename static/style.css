@@ -1,0 +1,638 @@
+﻿/* ==========================================================
+   XAI-SOC | ENTERPRISE SECURITY OPERATIONS CENTER
+   Design: Enterprise Classic + Cybersecurity Analyst View
+   ========================================================== */
+
+/* 01. DESIGN TOKENS */
+:root {
+    color-scheme: dark;
+
+    --bg-main: #0F1722;
+    --bg-sidebar: #111B28;
+    --bg-panel: #172333;
+    --bg-elevated: #202E40;
+    --bg-hover: #29394D;
+
+    --accent: #2DD4BF;
+    --accent-hover: #5EEAD4;
+    --accent-soft: rgba(45, 212, 191, .10);
+
+    --success: #22c58b;
+    --warning: #eab54c;
+    --high: #f28b42;
+    --critical: #ef535b;
+
+    --text-primary: #E2E8F0;
+    --text-secondary: #94A3B8;
+    --text-muted: #64748B;
+
+    --border: rgba(148, 163, 184, .13);
+    --border-strong: rgba(148, 163, 184, .22);
+    --border-accent: rgba(45, 212, 191, .35);
+    --accent-ai: #A78BFA;
+    --accent-info: #60A5FA;
+    --accent-gold: #D6B56D;
+
+    --radius-sm: 6px;
+    --radius-md: 9px;
+    --radius-lg: 12px;
+
+    --shadow-panel: 0 5px 18px rgba(0, 0, 0, .18);
+
+    --font-sans: "Inter", "Segoe UI", sans-serif;
+    --font-display: "Space Grotesk", "Inter", sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+}
+
+/* 02. GLOBAL */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    min-height: 100%;
+    scroll-behavior: smooth;
+    background: var(--bg-main);
+}
+
+body {
+    min-height: 100%;
+    margin: 0;
+    background: var(--bg-main) !important;
+    color: var(--text-primary) !important;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+}
+
+::selection {
+    background: rgba(45, 212, 191, .25);
+    color: #fff;
+}
+
+h1, h2, h3, h4, h5 {
+    color: var(--text-primary);
+    font-family: var(--font-display) !important;
+    letter-spacing: -.025em;
+}
+
+p {
+    color: inherit;
+}
+
+.font-mono, code, pre, td.font-mono {
+    font-family: var(--font-mono) !important;
+    font-variant-numeric: tabular-nums;
+}
+
+button, input, select, textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    transition: color .18s ease, background .18s ease;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+/* 03. APP BACKGROUND */
+.grid-bg {
+    background-color: var(--bg-main) !important;
+    background-image:
+        linear-gradient(rgba(120, 150, 190, .018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(120, 150, 190, .018) 1px, transparent 1px) !important;
+    background-size: 34px 34px !important;
+    background-attachment: fixed;
+}
+
+.bg-ink-950 {
+    background-color: var(--bg-main) !important;
+}
+
+.bg-ink-900 {
+    background-color: var(--bg-panel) !important;
+}
+
+.bg-ink-800,
+.bg-ink-800\/70,
+.bg-ink-800\/60,
+.bg-ink-800\/50 {
+    background-color: var(--bg-elevated) !important;
+}
+
+.bg-ink-700 {
+    background-color: var(--bg-hover) !important;
+}
+
+.border-ink-700,
+.ring-ink-700,
+.ring-ink-600 {
+    border-color: var(--border) !important;
+    --tw-ring-color: var(--border) !important;
+}
+
+/* 04. SIDEBAR */
+#sidebar {
+    background: var(--bg-sidebar) !important;
+    border-right: 1px solid var(--border) !important;
+    box-shadow: 8px 0 28px rgba(0, 0, 0, .15);
+}
+
+#sidebar > div:first-child {
+    border-bottom: 1px solid var(--border) !important;
+}
+
+#sidebar nav {
+    padding: 18px 12px !important;
+}
+
+#sidebar nav a {
+    min-height: 40px;
+    padding: 9px 12px !important;
+    margin-bottom: 4px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm) !important;
+    color: var(--text-secondary) !important;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+
+#sidebar nav a:hover {
+    background: rgba(148, 163, 184, .07) !important;
+    color: #fff !important;
+}
+
+#sidebar nav a[class*="bg-teal-500"] {
+    background: var(--accent-soft) !important;
+    color: var(--accent-hover) !important;
+    border-color: rgba(45,212,191,.13) !important;
+    border-left: 2px solid var(--accent) !important;
+    box-shadow: none !important;
+}
+
+.soc-brand-mark {
+    border-radius: 8px !important;
+    box-shadow: none !important;
+}
+
+/* 05. TOPBAR */
+.soc-topbar,
+header.sticky {
+    background: rgba(8, 13, 25, .96) !important;
+    border-bottom: 1px solid var(--border) !important;
+    box-shadow: 0 3px 16px rgba(0, 0, 0, .12);
+    backdrop-filter: blur(14px);
+}
+
+.soc-topbar {
+    min-height: 64px;
+    padding-inline: 25px !important;
+}
+
+.soc-topbar h1 {
+    color: var(--text-primary) !important;
+    font-size: 15px !important;
+    font-weight: 650;
+    letter-spacing: -.2px !important;
+}
+
+.soc-topbar #clockTime {
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+#menuBtn {
+    color: var(--text-secondary) !important;
+}
+
+/* 06. MAIN WORKSPACE */
+main {
+    width: 100%;
+    max-width: 1800px;
+    margin-inline: auto;
+    min-width: 0;
+}
+
+main section {
+    min-width: 0;
+}
+
+main h2 {
+    font-size: 23px !important;
+    font-weight: 700 !important;
+    letter-spacing: -.7px !important;
+}
+
+main h3 {
+    font-size: 13px !important;
+    font-weight: 650 !important;
+    letter-spacing: -.1px;
+}
+
+/* 07. PANELS AND CARDS */
+.rounded-xl.bg-ink-900,
+section.rounded-xl,
+main .rounded-xl.border {
+    background: var(--bg-panel) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-panel);
+}
+
+main .rounded-xl.border:hover,
+.rounded-xl.bg-ink-900:hover {
+    border-color: var(--border-strong) !important;
+}
+
+section#alerts:hover {
+    transform: none !important;
+}
+
+main .space-y-6 {
+    gap: 18px !important;
+}
+
+/* 08. KPI CARDS */
+main .grid > .rounded-xl.border,
+main .grid > div.rounded-xl.bg-ink-900 {
+    position: relative;
+    min-width: 0;
+    padding: 19px !important;
+    background: var(--bg-panel) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius-md) !important;
+    box-shadow: var(--shadow-panel);
+}
+
+main .grid > .rounded-xl.border::before,
+main .grid > div.rounded-xl.bg-ink-900::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--accent);
+    opacity: .65;
+}
+
+#kpiTotal,
+#kpiCritical,
+#kpiLive,
+main .grid p.text-3xl {
+    color: var(--text-primary) !important;
+    font-family: var(--font-display);
+    font-size: 29px !important;
+    font-weight: 700 !important;
+    letter-spacing: -1px;
+    font-variant-numeric: tabular-nums;
+}
+
+main .grid p.text-xs {
+    color: var(--text-muted) !important;
+    font-size: 10px !important;
+    font-weight: 650;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+}
+
+/* 09. ANALYTICS */
+main canvas {
+    display: block;
+    max-width: 100%;
+}
+
+main .relative.h-64 {
+    min-height: 210px;
+}
+
+main .relative.h-72 {
+    min-height: 230px;
+}
+
+#topPorts {
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+#topPorts > div {
+    border-color: var(--border) !important;
+}
+
+/* 10. SECTION HEADINGS */
+main section h3,
+main section .text-sm.font-semibold {
+    color: var(--text-primary);
+}
+
+main section > .flex.items-center.justify-between.mb-3 {
+    margin-bottom: 12px !important;
+}
+
+/* 11. ALERT TABLE */
+#alerts {
+    overflow: hidden;
+    background: var(--bg-panel) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-panel);
+}
+
+#alerts table,
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#alerts table {
+    font-size: 11px;
+}
+
+table thead tr,
+#alerts thead {
+    background: #172333 !important;
+}
+
+table thead th,
+#alerts thead th {
+    padding: 13px 14px !important;
+    color: var(--text-secondary) !important;
+    border-bottom: 1px solid var(--border-strong) !important;
+    font-size: 9px !important;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+table tbody tr {
+    background: transparent;
+    transition: background .15s ease;
+}
+
+table tbody tr:hover,
+#alerts tbody tr:hover {
+    background: rgba(34, 197, 232, .045) !important;
+}
+
+table tbody td,
+#alerts tbody td {
+    padding: 12px 14px !important;
+    color: var(--text-secondary);
+    border-bottom: 1px solid rgba(148, 163, 184, .08) !important;
+}
+
+table tbody tr:last-child td {
+    border-bottom: none !important;
+}
+
+/* 12. SEVERITY LABELS */
+.bg-red-500\/15 {
+    background: rgba(239, 83, 91, .13) !important;
+    color: #ff858b !important;
+    border: 1px solid rgba(239, 83, 91, .22) !important;
+}
+
+.bg-orange-500\/15 {
+    background: rgba(242, 139, 66, .13) !important;
+    color: #ffb276 !important;
+    border: 1px solid rgba(242, 139, 66, .22) !important;
+}
+
+.bg-amber-500\/15 {
+    background: rgba(234, 181, 76, .13) !important;
+    color: #f4ca73 !important;
+    border: 1px solid rgba(234, 181, 76, .22) !important;
+}
+
+.bg-emerald-500\/15 {
+    background: rgba(34, 197, 139, .12) !important;
+    color: #62ddb0 !important;
+    border: 1px solid rgba(34, 197, 139, .20) !important;
+}
+
+/* 13. BUTTONS */
+button,
+a[role="button"] {
+    transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+
+#injectBtn {
+    min-height: 40px;
+    background: #2DD4BF !important;
+    color: #fff !important;
+    border: 1px solid rgba(34, 197, 232, .30) !important;
+    border-radius: var(--radius-sm) !important;
+    font-weight: 650;
+    box-shadow: none !important;
+}
+
+#injectBtn:hover:not(:disabled) {
+    background: #5EEAD4 !important;
+}
+
+#streamToggle {
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border-strong);
+}
+
+#streamToggle[aria-checked="true"] {
+    background: rgba(34, 197, 232, .17) !important;
+    border-color: var(--accent) !important;
+}
+
+#streamToggle[aria-checked="true"] #streamKnob {
+    background: var(--accent) !important;
+}
+
+/* 14. INPUTS AND FILTERS */
+input,
+select,
+textarea {
+    background: #111B28 !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: var(--radius-sm) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--text-muted) !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--accent) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(45,212,191,.09) !important;
+}
+
+select option {
+    background: var(--bg-panel);
+    color: var(--text-primary);
+}
+
+#searchInput,
+#riskFilter {
+    min-height: 39px;
+}
+
+/* 15. LINKS */
+a[href*="/alert/"],
+a.bg-teal-500\/10 {
+    color: var(--accent-hover) !important;
+}
+
+a[href*="/alert/"]:hover,
+a.bg-teal-500\/10:hover {
+    background: var(--accent-soft) !important;
+}
+
+/* 16. XAI EXPLANATIONS */
+ol li.bg-ink-800\/70 {
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border) !important;
+    border-left: 3px solid var(--accent) !important;
+    border-radius: var(--radius-md);
+}
+
+.bg-emerald-500\/10 {
+    background: rgba(16,185,129,.09) !important;
+    border: 1px solid rgba(16,185,129,.20) !important;
+}
+
+/* 17. LOGIN PAGE */
+body > div.min-h-full.grid {
+    background: var(--bg-main) !important;
+}
+
+section.bg-ink-900.border-r {
+    background: var(--bg-sidebar) !important;
+    border-right: 1px solid var(--border) !important;
+}
+
+#loginForm button[type="submit"],
+#submitBtn[type="submit"] {
+    background: #2DD4BF !important;
+    color: #fff !important;
+    border: 1px solid rgba(45, 212, 191, .25) !important;
+    border-radius: var(--radius-sm);
+    font-weight: 650 !important;
+    box-shadow: none !important;
+}
+
+#loginForm button[type="submit"]:hover,
+#submitBtn[type="submit"]:hover {
+    background: #5EEAD4 !important;
+}
+
+/* 18. TOAST AND FOOTER */
+#toastRoot > div {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-panel);
+}
+
+footer {
+    color: var(--text-muted) !important;
+    border-color: var(--border) !important;
+}
+
+/* 19. LIVE ROW INDICATOR */
+@keyframes rowFlash {
+    from { background: rgba(45,212,191,.13); }
+    to { background: transparent; }
+}
+
+.row-new {
+    animation: rowFlash 1.8s ease-out;
+}
+
+/* 20. RESPONSIVE */
+@media (max-width: 1024px) {
+    main {
+        padding-inline: 18px !important;
+    }
+
+    .soc-topbar {
+        padding-inline: 18px !important;
+    }
+}
+
+@media (max-width: 768px) {
+    body {
+        font-size: 12px;
+    }
+
+    main {
+        padding: 16px !important;
+    }
+
+    main h2 {
+        font-size: 20px !important;
+    }
+
+    main .grid > .rounded-xl.border,
+    main .grid > div.rounded-xl.bg-ink-900 {
+        padding: 15px !important;
+    }
+
+    table {
+        min-width: 650px;
+    }
+
+    #toastRoot {
+        left: 12px;
+        right: 12px;
+    }
+
+    #toastRoot > div {
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    main {
+        padding: 12px !important;
+    }
+
+    .soc-topbar {
+        padding-inline: 12px !important;
+    }
+
+    main h2 {
+        font-size: 18px !important;
+    }
+}
+
+/* 21. REDUCED MOTION */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
+
+
+
+
